@@ -22,3 +22,8 @@ scripts/*
 !scripts/serve.py
 !scripts/update_page_dates.py
 !scripts/test_activation.js
+
+# Added per ~/Developer gitignore rule
+__pycache__/
+.venv
+.claude/settings.local.json
