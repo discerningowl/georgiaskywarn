@@ -43,7 +43,10 @@
        flashes the other theme (2026-10-22). Its sha256 is allowed in the CSP. -->
   <script>(() => { try { const t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();</script>
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" href="assets/favicon.ico" type="image/x-icon">
+  <meta name="theme-color" content="#0a2234">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 
   <!-- Structured data for AI search and rich results -->
   <script type="application/ld+json">

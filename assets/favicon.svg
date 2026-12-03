@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+  <title>Georgia SKYWARN</title>
+  <rect width="500" height="500" rx="72" fill="#0a2234"/>
+
+  <defs>
+    <mask id="fav-ring-mask">
+      <rect width="500" height="500" fill="#ffffff"/>
+      <rect x="242" y="0" width="16" height="500" fill="#000000"/>
+    </mask>
+  </defs>
+
+  <!-- Four concentric radar rings (slightly bolder for 16-32px legibility) -->
+  <g fill="none" stroke="#4884e5" stroke-linecap="butt" mask="url(#fav-ring-mask)">
+    <circle cx="250" cy="250" r="218" stroke-width="14"/>
+    <circle cx="250" cy="250" r="196" stroke-width="10"/>
+    <circle cx="250" cy="250" r="175" stroke-width="10"/>
+    <circle cx="250" cy="250" r="154" stroke-width="9"/>
+  </g>
+
+  <!-- Closed lavender storm cloud -->
+  <path d="M 164 316
+           C 138 316, 120 298, 120 274
+           C 120 252, 136 235, 157 232
+           C 162 214, 177 204, 194 205
+           C 202 174, 224 156, 250 156
+           C 276 156, 298 174, 306 205
+           C 323 204, 338 214, 343 232
+           C 364 235, 380 252, 380 274
+           C 380 298, 362 316, 336 316 Z"
+        fill="none" stroke="#a69bf6" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Bold yellow + orange lightning bolt -->
+  <polygon points="282,178 212,258 247,258 218,312 292,235 256,235"
+           fill="#ffeb2b"/>
+  <path d="M 267 210 L 234 250 L 255 250 L 238 282 L 274 242 L 253 242 Z"
+        fill="#ff9400"/>
+</svg>

@@ -141,9 +141,10 @@
   --nws-advisory-cyan: #00FFFF;
   --nws-flood-green:   #00FF00;
 
-  /* Header-gradient stops — composed into linear-gradient() below */
-  --header-grad-start:    light-dark(#001f3f, #0a3d62);
-  --header-grad-end:      light-dark(#003366, #1e40af);
+  /* Header-gradient stops — anchored to --brand-ink and --brand-navy so
+     default card headers match the shared brand palette in both themes. */
+  --header-grad-start:    light-dark(#0a2234, #0f2c47);
+  --header-grad-end:      light-dark(#1a3a5c, #1f4875);
   /* Table header (.repeater-table th) — flat/solid, a touch lighter than the
      main card header so the two don't compete visually. A gradient here read
      poorly (banding against the table's hard cell borders), so this is a
@@ -171,10 +172,6 @@
   --header-gradient-blue:   linear-gradient(135deg, var(--brand-blue) 0%, var(--brand-blue-dark) 100%);
   --header-gradient-yellow: linear-gradient(135deg, #B38F00 0%, var(--nws-watch-yellow) 100%);
   --header-gradient-orange: linear-gradient(135deg, #B36F00 0%, var(--nws-severe-orange) 100%);
-
-  --title-grad-start: #99ACAF;
-  --title-grad-end:   #99A1AF;
-  --title-solid:      light-dark(#381aff, #7a5fff);
 
   --radius: 12px;
   --radius-control: 8px;   /* buttons, fields, nav links, the logo (2026-10-28, shared with the dashboard) */
