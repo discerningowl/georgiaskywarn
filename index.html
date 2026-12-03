@@ -15,8 +15,8 @@
   <!-- Essential meta tags -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Georgia SKYWARN - Amateur Radio Weather Spotter Dashboard</title>
-  <meta name="description" content="Georgia SKYWARN dashboard displaying current Hazardous Weather Outlook from NWS Atlanta, spotter activation status, and active weather alerts for North and Central Georgia.">
+  <title>Georgia SKYWARN - Spotter Status &amp; Weather Alerts</title>
+  <meta name="description" content="Georgia SKYWARN spotter portal displaying current Hazardous Weather Outlook from NWS Atlanta / Peachtree City (FFC), spotter activation status, and active weather alerts for North and Central Georgia.">
   <meta name="author" content="Jack Parks (KQ4JP)">
   <link rel="canonical" href="https://georgiaskywarn.com/">
 
@@ -30,8 +30,8 @@
   <link rel="dns-prefetch" href="https://api.weather.gov">
 
   <!-- Open Graph for social media sharing -->
-  <meta property="og:title" content="Georgia SKYWARN - Amateur Radio Weather Spotter Dashboard">
-  <meta property="og:description" content="Real-time Hazardous Weather Outlook, spotter activation status, and active weather alerts from NWS Atlanta.">
+  <meta property="og:title" content="Georgia SKYWARN - Spotter Status &amp; Weather Alerts">
+  <meta property="og:description" content="Real-time Hazardous Weather Outlook, spotter activation status, and active weather alerts from NWS Atlanta / Peachtree City (FFC).">
   <meta property="og:image" content="https://georgiaskywarn.com/assets/og-image.png">
   <meta property="og:url" content="https://georgiaskywarn.com/">
   <meta property="og:type" content="website">
@@ -42,7 +42,10 @@
        flashes the other theme (2026-10-22). Its sha256 is allowed in the CSP. -->
   <script>(() => { try { const t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();</script>
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" href="assets/favicon.ico" type="image/x-icon">
+  <meta name="theme-color" content="#0a2234">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 
   <!-- Structured data for AI search and rich results -->
   <script type="application/ld+json">
@@ -86,8 +89,8 @@
   {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    "name": "Georgia SKYWARN Spotter Dashboard",
-    "description": "Real-time dashboard displaying Hazardous Weather Outlook, spotter activation status, and active weather alerts from NWS Atlanta for North and Central Georgia.",
+    "name": "Georgia SKYWARN Spotter Status & Weather Alerts",
+    "description": "Real-time spotter portal displaying Hazardous Weather Outlook, spotter activation status, and active weather alerts from NWS Atlanta / Peachtree City (FFC) for North and Central Georgia.",
     "url": "https://georgiaskywarn.com/",
     "isPartOf": { "@id": "https://georgiaskywarn.com/#website" }
   }

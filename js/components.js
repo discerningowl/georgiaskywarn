@@ -48,7 +48,7 @@ function loadHeader() {
         <header class="header">
             <div class="header-content">
                 <a href="/" class="logo">
-                    <img src="assets/georgiaskywarnlogo.png" alt="Georgia SKYWARN Logo" class="logo-image">
+                    <img src="assets/georgiaskywarnlogo.png" alt="Georgia SKYWARN logo" class="logo-image">
                     <div class="logo-text">
                         <h1>Georgia SKYWARN</h1>
                         <p>Linked Repeater System for Amateur Radio Spotters</p>
@@ -63,7 +63,7 @@ function loadHeader() {
                     <a href="/about">About</a>
                 </nav>
                 <div class="header-actions">
-                    <button type="button" class="ncs-btn" data-ncs-open aria-haspopup="dialog" aria-label="Net Control Dashboard (WX4PTC team only)" title="Net Control Dashboard (WX4PTC team only)">${NCS_HEADSET_ICON}</button>
+                    <button type="button" class="ncs-btn" data-ncs-open aria-haspopup="dialog" aria-label="WX4PTC Team Dashboard (WX4PTC team only)" title="WX4PTC Team Dashboard (WX4PTC team only)">${NCS_HEADSET_ICON}</button>
                     <button class="theme-toggle" id="themeToggle" aria-label="Theme: Auto. Click for Dark." title="Theme: Auto. Click for Dark.">
                         <svg class="theme-icon icon-auto" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
                         <svg class="theme-icon icon-dark" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -71,7 +71,7 @@ function loadHeader() {
                     </button>
                 </div>
                 <div class="header-mobile-actions">
-                    <button type="button" class="ncs-btn" data-ncs-open aria-haspopup="dialog" aria-label="Net Control Dashboard (WX4PTC team only)" title="Net Control Dashboard (WX4PTC team only)">${NCS_HEADSET_ICON}</button>
+                    <button type="button" class="ncs-btn" data-ncs-open aria-haspopup="dialog" aria-label="WX4PTC Team Dashboard (WX4PTC team only)" title="WX4PTC Team Dashboard (WX4PTC team only)">${NCS_HEADSET_ICON}</button>
                     <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu" aria-expanded="false" aria-controls="mobileNav">
                         <svg class="hamburger-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
                         <svg class="close-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -117,16 +117,16 @@ function loadHeader() {
     `;
     document.body.insertAdjacentHTML('beforeend', backToTopHTML);
 
-    // Net Control Dashboard notice, opened by either headset button
+    // WX4PTC Team Dashboard notice, opened by either headset button
     const ncsModalHTML = `
         <div class="modal-backdrop" id="ncsModal" role="dialog" aria-modal="true" aria-labelledby="ncsModalTitle">
             <div class="modal-content ncs-modal">
                 <div class="modal-header modal-header--blue">
-                    <h2 class="modal-title" id="ncsModalTitle">Net Control Dashboard</h2>
+                    <h2 class="modal-title" id="ncsModalTitle">WX4PTC Team Dashboard</h2>
                     <button type="button" class="modal-close" data-ncs-close aria-label="Close">×</button>
                 </div>
                 <div class="modal-body">
-                    <p class="ncs-modal-lead"><strong>Restricted service.</strong> The Net Control Dashboard is for WX4PTC team members only.</p>
+                    <p class="ncs-modal-lead"><strong>Restricted service.</strong> The WX4PTC Team Dashboard is for WX4PTC net control team members only.</p>
                     <p>You'll be asked to sign in, and only approved team members get through. Spotters don't need it: check in on the repeaters as usual.</p>
                     <div class="ncs-modal-actions">
                         <button type="button" class="btn ncs-btn-cancel" data-ncs-close>Cancel</button>
@@ -471,7 +471,7 @@ function loadFooter() {
                         <h4>Connect</h4>
                         <ul class="footer-nav">
                             <li><a href="mailto:kq4jp&#64;pm&#46;me">Contact Webmaster</a></li>
-                            <li><a href="https://www.weather.gov/ffc/" target="_blank" rel="noopener noreferrer">NWS Atlanta</a></li>
+                            <li><a href="https://www.weather.gov/ffc/" target="_blank" rel="noopener noreferrer">NWS Atlanta / Peachtree City</a></li>
                             <li><a href="https://www.weather.gov/ffc/SKYWARNsched" target="_blank" rel="noopener noreferrer">Spotter Training</a></li>
                             <li><a href="https://www.weather.gov/ffc/strmsubm1" target="_blank" rel="noopener noreferrer">Submit Storm Report</a></li>
                             <li><a href="/repeater-audit" style="opacity: 0.4;" aria-label="Repeater Database Audit">Audit</a></li>
