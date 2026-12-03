@@ -34,6 +34,7 @@
   /* Site-only for now: the dashboard's nav-bar navy, used here for the bars
      that sit on or under the header (.page-nav, mobile menu links). */
   --brand-navy: light-dark(#1a3a5c, #1a3a5c);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Theme-agnostic base colors */
   --white: #ffffff;
@@ -2468,7 +2469,7 @@ a:hover, a:focus-visible {
 
 /* Frequency column */
 .repeater-table .freq {
-  font-family: 'Courier New', monospace;
+  font-family: var(--mono);
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
@@ -3452,7 +3453,7 @@ a:hover, a:focus-visible {
   border: 1px solid var(--card-border);
   border-radius: var(--radius-control);
   padding: 1rem;
-  font-family: 'Courier New', monospace;
+  font-family: var(--mono);
   font-size: 0.85rem;
   line-height: 1.5;
   white-space: pre-wrap;
