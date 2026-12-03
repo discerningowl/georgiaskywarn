@@ -1,6 +1,25 @@
 {
   "updates": [
     {
+      "month": "November",
+      "year": 2026,
+      "date": "2026-11-06",
+      "items": [
+        {
+          "title": "Spotter Activation and Alerts",
+          "description": "The spotter activation status now reads the NWS outlook more accurately. Wording like \"spotters are not encouraged\" or \"may not be needed\" no longer shows as an activation. The county filter on the alerts card now clears on every page load. Before, a county saved from an earlier visit could make the card show \"No active alerts\" while a warning was up elsewhere in the area."
+        },
+        {
+          "title": "Repeater Directory",
+          "description": "The two tables are now called SKYWARN Linked and County Only, which matches the badges already on those repeaters. The CHIRP and RT Systems downloads now set each repeater's tone as transmit-only. Tone squelch could keep your radio silent on a repeater that doesn't send the tone back. Repeaters with a DCS code now export correctly."
+        },
+        {
+          "title": "Smaller Changes",
+          "description": "Each page footer now shows the date that page last changed, instead of \"recently\". The GEMA dashboard links on the home page and NWS FFC Links now go to GEMA's new dashboard."
+        }
+      ]
+    },
+    {
       "month": "October",
       "year": 2026,
       "date": "2026-10-26",
