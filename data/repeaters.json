@@ -1412,7 +1412,7 @@
         "linkType": "on-demand",
         "linkMethod": "rf",
         "linksToFreq": "145.350-",
-        "linksToLoc": "Lookout Mtn",
+        "linksToLoc": "Lookout Mountain",
         "linksToCall": "W4GTA"
       },
       {
@@ -1481,7 +1481,7 @@
     "frequency": "145.350-",
     "tone": "100.0 Hz",
     "tags": [],
-    "description": "Tri-States Amateur Radio Club repeater. Primary coverage for Walker, Catoosa, Dade, and Chattooga counties in northwest Georgia. Approximately 50-mile radius from Lookout Mountain covering Chattanooga, TN area.",
+    "description": "Tri-States Amateur Radio Club repeater. Primary coverage for Walker, Catoosa, Dade, and Chattooga counties in northwest Georgia. Approximately 50-mile radius from Lookout Mountain covering Chattanooga, TN area. The linked N4LMC repeaters belong to the Lookout Mountain Amateur Radio Club (LMARC, lmarc.net).",
     "callsign": "W4GTA",
     "refurl": "https://www.repeaterbook.com/repeaters/details.php?state_id=13&ID=163",
     "linked": true,
@@ -1521,14 +1521,42 @@
         "linkType": "full-time",
         "linkMethod": "rf",
         "linksToFreq": "146.640-",
-        "linksToLoc": "Signal Mountain",
+        "linksToLoc": "Signal Mountain, Chattanooga",
         "linksToCall": "N4LMC"
       },
       {
         "linkType": "full-time",
         "linkMethod": "rf",
         "linksToFreq": "443.525+",
-        "linksToLoc": "White Oak Mountain",
+        "linksToLoc": "White Oak Mountain, Ringgold",
+        "linksToCall": "N4LMC"
+      },
+      {
+        "linkType": "full-time",
+        "linkMethod": "rf",
+        "linksToFreq": "224.560-",
+        "linksToLoc": "Lookout Mountain",
+        "linksToCall": "N4LMC"
+      },
+      {
+        "linkType": "full-time",
+        "linkMethod": "rf",
+        "linksToFreq": "53.230-",
+        "linksToLoc": "Lookout Mountain",
+        "linksToCall": "N4LMC"
+      },
+      {
+        "linkType": "full-time",
+        "linkMethod": "rf",
+        "linksToFreq": "444.725+",
+        "linksToLoc": "Signal Mountain, Chattanooga",
+        "linksToCall": "N4LMC"
+      },
+      {
+        "linkType": "on-demand",
+        "linkMethod": "rf",
+        "linksToFreq": "224.120-",
+        "linksToLoc": "White Oak Mountain, Ringgold",
         "linksToCall": "N4LMC"
       },
       {
