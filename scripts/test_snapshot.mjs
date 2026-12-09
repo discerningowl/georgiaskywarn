@@ -8,8 +8,12 @@
 //
 // Exit 1 on any failure.
 import {
-  serveSnapshot, buildBody, isExpired, _resetForTests, DATASETS, USER_AGENT
+  serveSnapshot, buildBody, isExpired, mergeRecords, _resetForTests, DATASETS, USER_AGENT
 } from '../functions/api/_snapshot.js';
+// Two more copies of the module: separate per-isolate state, like two
+// Workers isolates in one data centre sharing its cache.
+const isoA = await import('../functions/api/_snapshot.js?isolate=a');
+const isoB = await import('../functions/api/_snapshot.js?isolate=b');
 
 let failed = 0, passed = 0;
 function check(name, cond, detail) {
@@ -218,6 +222,103 @@ async function call(dataset, nws, cache) {
   await Promise.all(c.waits);
   const next = await call('alerts', nws, cache);
   check('slow NWS: next visitor gets the refreshed copy', next.body.ageSeconds === 0 && nws.hits.alerts === 2, { age: next.body.ageSeconds, hits: nws.hits });
+}
+
+// ── two isolates, cold, at once: one NWS call ──────────────────
+{
+  isoA._resetForTests(); isoB._resetForTests();
+  const cache = fakeCache(), nws = fakeNws();
+  const run = (mod) => { const c = ctx('/api/alerts'); return mod.serveSnapshot('alerts', c, { cache, fetch: nws.fetch, now }).then(r => r.json()); };
+  const [a, b] = await Promise.all([run(isoA), run(isoB)]);
+  check('two cold isolates: one NWS call', nws.hits.alerts === 1, nws.hits);
+  check('two cold isolates: both answer with data', a.status === 'ok' && b.status === 'ok' && a.data.features.length === 1 && b.data.features.length === 1, { a: a.status, b: b.status });
+  // and both due at once, warm: still one call
+  clock += 31e3;
+  await Promise.all([run(isoA), run(isoB), run(isoA), run(isoB)]);
+  await new Promise(r => setTimeout(r, 120));
+  check('two warm isolates: one refresh', nws.hits.alerts === 2, nws.hits);
+}
+
+// ── records never move backwards ───────────────────────────────
+{
+  const good = { dataset: 'alerts', data: { features: ['new'] }, fetchedAt: 2000, lastAttemptAt: 2000, lastError: null };
+  const lateFailure = { dataset: 'alerts', data: { features: ['old'] }, fetchedAt: 1000, lastAttemptAt: 2500, lastError: 'NWS HTTP 503', failingSince: 2500 };
+  const m1 = mergeRecords(good, lateFailure, 'alerts');
+  check('merge: a later failure keeps the newer data', m1.data.features[0] === 'new' && m1.fetchedAt === 2000 && m1.lastError === 'NWS HTTP 503', m1);
+  const slowOldSuccess = { dataset: 'alerts', data: { features: ['older'] }, fetchedAt: 1500, lastAttemptAt: 1500, lastError: null };
+  const m2 = mergeRecords(good, slowOldSuccess, 'alerts');
+  check('merge: an out-of-order older success is ignored', m2.data.features[0] === 'new' && m2.lastAttemptAt === 2000, m2);
+  const hwoNew = { dataset: 'hwo', data: { id: 'n' }, sourceUpdated: '2026-12-09T12:00:00Z', fetchedAt: 1000, lastAttemptAt: 1000 };
+  const hwoLagging = { dataset: 'hwo', data: { id: 'o' }, sourceUpdated: '2026-12-09T06:00:00Z', fetchedAt: 3000, lastAttemptAt: 3000 };
+  check('merge: HWO never goes back to an older outlook', mergeRecords(hwoNew, hwoLagging, 'hwo').data.id === 'n');
+
+  // end to end: an older record written to the cache after a newer one
+  _resetForTests();
+  const cache = fakeCache(), nws = fakeNws();
+  await call('alerts', nws, cache);
+  const key = [...cache.m.keys()].find(k => k.includes('/record'));
+  const current = JSON.parse(cache.m.get(key));
+  cache.m.set(key, JSON.stringify({ ...current, data: { features: [] }, fetchedAt: current.fetchedAt - 60e3, lastAttemptAt: current.lastAttemptAt - 60e3 }));
+  const r = await call('alerts', nws, cache);
+  check('older record in the cache does not replace this isolate\'s newer one', r.body.data.features.length === 1 && r.body.ageSeconds === 0, r.body);
+}
+
+// ── maximum stale age ──────────────────────────────────────────
+{
+  _resetForTests();
+  const cache = fakeCache(), nws = fakeNws();
+  await call('alerts', nws, cache);
+  nws.mode = 'fail';
+  clock += 4 * 60e3;
+  const at4 = await call('alerts', nws, cache);
+  check('alerts 4 min old, NWS failing: 200 stale', at4.resp.status === 200 && at4.body.status === 'stale' && at4.body.failingForSeconds === 0, at4.body);
+  clock += 2 * 60e3;
+  const at6 = await call('alerts', nws, cache);
+  check('alerts 6 min old: 503 unavailable', at6.resp.status === 503 && at6.body.status === 'error' && at6.body.data === null, at6.resp.status);
+  check('alerts 6 min old: says when the last good copy was', at6.body.lastGoodAt === iso(clock - 6 * 60e3), at6.body.lastGoodAt);
+  check('alerts 6 min old: failingForSeconds', at6.body.failingForSeconds >= 120, at6.body.failingForSeconds);
+  const ra = Number(at6.resp.headers.get('Retry-After'));
+  check('alerts 6 min old: Retry-After 5-120', ra >= 5 && ra <= 120, ra);
+  nws.mode = 'ok';
+
+  _resetForTests();
+  const c2 = fakeCache(), n2 = fakeNws();
+  await call('hwo', n2, c2);
+  n2.mode = 'fail';
+  clock += 30 * 60e3;
+  const h30 = await call('hwo', n2, c2);
+  check('HWO 30 min old: still served, stale', h30.resp.status === 200 && h30.body.status === 'stale', h30.resp.status);
+  clock += 31 * 60e3;
+  const h61 = await call('hwo', n2, c2);
+  check('HWO 61 min old: 503', h61.resp.status === 503, h61.resp.status);
+}
+
+// ── malformed or oversized NWS replies are failures ────────────
+{
+  _resetForTests();
+  const cache = fakeCache();
+  const bad = body => async () => new Response(body, { status: 200 });
+  let r = await serveSnapshot('alerts', ctx('/api/alerts'), { cache, fetch: bad('{"features":[null]}'), now });
+  check('malformed alert: no data served', r.status === 503);
+  _resetForTests();
+  r = await serveSnapshot('alerts', ctx('/api/alerts'), { cache: fakeCache(), fetch: bad('<html>'), now });
+  check('HTML from NWS: no data served', r.status === 503 && (await r.json()).lastError === 'NWS reply was not JSON');
+  _resetForTests();
+  r = await serveSnapshot('alerts', ctx('/api/alerts'), { cache: fakeCache(), fetch: bad('{"features":[]}'.padEnd(6 * 1024 * 1024, ' ')), now });
+  check('oversized reply: refused', r.status === 503 && (await r.json()).lastError === 'NWS reply too large');
+  _resetForTests();
+  r = await serveSnapshot('hwo', ctx('/api/hwo'), { cache: fakeCache(), fetch: async (u) => new Response(u.includes('locations') ? '{"@graph":[{"id":"x"}]}' : '{"productText":"  "}'), now });
+  check('empty HWO text: refused', r.status === 503);
+}
+
+// ── a fault in the function itself is a 500, not "NWS failing" ──
+{
+  _resetForTests();
+  let first = true;
+  const badNow = () => { if (first) { first = false; throw new Error('boom'); } return clock; };
+  const r = await serveSnapshot('alerts', ctx('/api/alerts'), { cache: fakeCache(), fetch: fakeNws().fetch, now: badNow });
+  const b = await r.json();
+  check('function fault: 500', r.status === 500 && b.status === 'fault' && b.data === null, { s: r.status, b });
 }
 
 // ── buildBody on a record without data errors cleanly ──────────

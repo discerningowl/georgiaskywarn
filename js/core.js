@@ -51,8 +51,13 @@
     JITTER: 0.15,                           // each refresh lands within ±15% of its interval
     BACKOFF_MAX: { ALERTS: 4 * 60 * 1000, HWO: 8 * 60 * 1000 }, // longest wait after failures
     FALLBACK_AFTER_FAILURES: 2,             // snapshot misses in a row before asking NWS directly
-    FALLBACK_MAX_DELAY: 30 * 1000,          // random wait before that direct request
-    STALE_FALLBACK_AFTER: 10 * 60 * 1000    // a "stale" snapshot this old also allows a direct request
+    FALLBACK_MAX_DELAY: 30 * 1000,          // random wait before that direct request (data on screen)
+    FALLBACK_COLD_MAX_DELAY: 10 * 1000,     // the same with nothing on screen yet
+    STALE_FALLBACK_AFTER: 10 * 60 * 1000,   // NWS failing for Cloudflare this long also allows a direct request
+    // Oldest data shown at all; past it the card says "unavailable" (the
+    // snapshot uses the same limits: functions/api/_snapshot.js maxStale).
+    MAX_AGE: { ALERTS: 5 * 60 * 1000, HWO: 60 * 60 * 1000 },
+    MAX_BYTES: 5 * 1024 * 1024              // refuse bigger replies
   };
 
   // UI configuration

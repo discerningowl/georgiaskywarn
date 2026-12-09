@@ -49,6 +49,16 @@ const UPSTREAM_TIMEOUT_MS = 6000;
 // copy and the refresh carries on in the background.
 const WAIT_BUDGET_MS = 3000;
 const LOCK_MS = 15000;
+// After claiming the lock, wait this long and read it back: if another
+// isolate's claim landed after ours, it won and we stand down.
+const LOCK_SETTLE_MS = 60;
+// A request that lost the lock with nothing to serve polls for the
+// winner's record this long (a little past the winner's NWS timeout).
+const COLD_WAIT_MS = UPSTREAM_TIMEOUT_MS + 1000;
+const COLD_POLL_MS = 150;
+// Bigger replies than this are refused (the GA alert list is ~100-500 KB
+// during an outbreak; an HWO is ~10 KB).
+const MAX_UPSTREAM_BYTES = 5 * 1024 * 1024;
 
 const SEC = 1000;
 const MIN = 60 * SEC;
@@ -60,11 +70,21 @@ const MIN = 60 * SEC;
  *              With the page's own interval on top, this sets the oldest
  *              data a visitor can see: alerts about 45s + 60s.
  * maxBackoff:  longest wait between NWS attempts while NWS is failing
- * keep:        how long the last good copy is kept for "stale" answers
+ * maxStale:    the oldest copy ever served. Past it the answer is a 503
+ *              "unavailable", and the page says so instead of showing it.
+ *              Alerts: 5 minutes; new warnings are issued minute to
+ *              minute, so an older list can't be presented as the current
+ *              one. HWO: 60 minutes; FFC issues it a few times a day (and
+ *              updates it when activation becomes likely), so an hour-old
+ *              copy is almost always still the current outlook, but beyond
+ *              that a mid-day update could have been missed.
+ * keep:        how long the record stays in the cache (it also carries the
+ *              HWO id, so the text isn't fetched again)
+ * dataOrder:   how two copies are ranked, newest first (see mergeRecords)
  */
 export const DATASETS = {
-  alerts: { fresh: 30 * SEC, blockAfter: 45 * SEC, maxBackoff: 2 * MIN, keep: 6 * 60 * MIN, build: buildAlerts },
-  hwo:    { fresh: 60 * SEC, blockAfter: 90 * SEC, maxBackoff: 4 * MIN, keep: 7 * 24 * 60 * MIN, build: buildHwo }
+  alerts: { fresh: 30 * SEC, blockAfter: 45 * SEC, maxBackoff: 2 * MIN, maxStale: 5 * MIN,  keep: 6 * 60 * MIN,      build: buildAlerts, dataOrder: 'fetchedAt' },
+  hwo:    { fresh: 60 * SEC, blockAfter: 90 * SEC, maxBackoff: 4 * MIN, maxStale: 60 * MIN, keep: 7 * 24 * 60 * MIN, build: buildHwo,    dataOrder: 'source' }
 };
 
 // Per-isolate state: the newest record seen, and any refresh in progress.
@@ -91,7 +111,17 @@ async function nwsJSON(fetchFn, url) {
       headers: { 'User-Agent': USER_AGENT }
     });
     if (!resp.ok) throw new Error(`NWS HTTP ${resp.status}`);
-    return await resp.json();
+    const declared = Number(resp.headers && resp.headers.get && resp.headers.get('Content-Length'));
+    if (declared > MAX_UPSTREAM_BYTES) throw new Error('NWS reply too large');
+    // Read the body inside the timeout too: a reply that stalls mid-body
+    // must time out like one that never starts.
+    const text = await resp.text();
+    if (text.length > MAX_UPSTREAM_BYTES) throw new Error('NWS reply too large');
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      throw new Error('NWS reply was not JSON');
+    }
   } catch (err) {
     if (err && err.name === 'AbortError') throw new Error('NWS timed out');
     throw err;
@@ -104,8 +134,11 @@ async function nwsJSON(fetchFn, url) {
 async function buildAlerts(base, prev, fetchFn) {
   const json = await nwsJSON(fetchFn, `${base}/alerts/active?area=GA`);
   if (!json || !Array.isArray(json.features)) throw new Error('NWS alerts reply had no feature list');
+  if (json.features.some(f => !f || typeof f !== 'object' || !f.properties || typeof f.properties !== 'object')) {
+    throw new Error('NWS alerts reply had a malformed alert');
+  }
   const features = json.features
-    .filter(f => f && f.properties && String(f.properties.senderName || '').includes(OFFICE_SENDER))
+    .filter(f => String(f.properties.senderName || '').includes(OFFICE_SENDER))
     .map(f => ({ id: f.id || f.properties.id, type: 'Feature', properties: f.properties }));
   return { data: { features }, sourceUpdated: json.updated || null };
 }
@@ -119,11 +152,12 @@ async function buildHwo(base, prev, fetchFn) {
   const list = await nwsJSON(fetchFn, `${base}/products/types/HWO/locations/${OFFICE}`);
   const latest = list && Array.isArray(list['@graph']) ? list['@graph'][0] : null;
   if (!latest || !latest.id) throw new Error('NWS listed no HWO for FFC');
+  if (typeof latest.id !== 'string') throw new Error('NWS HWO list was malformed');
   if (prev && prev.data && prev.data.id === latest.id && prev.data.productText) {
     return { data: prev.data, sourceUpdated: prev.data.issuanceTime || null };
   }
   const product = await nwsJSON(fetchFn, `${base}/products/${encodeURIComponent(latest.id)}`);
-  if (!product || typeof product.productText !== 'string') throw new Error('NWS HWO had no text');
+  if (!product || typeof product.productText !== 'string' || !product.productText.trim()) throw new Error('NWS HWO had no text');
   const data = { id: product.id || latest.id, issuanceTime: product.issuanceTime || latest.issuanceTime || null, productText: product.productText };
   return { data, sourceUpdated: data.issuanceTime };
 }
@@ -161,34 +195,87 @@ async function readRecord(cache, origin, dataset) {
   }
 }
 
+/**
+ * Combine two records for the same dataset so that nothing ever moves
+ * backwards, whichever isolate writes last:
+ *   - the data comes from the newer copy. Alerts are ranked by our fetch
+ *     time (NWS's `updated` can go back when the newest alert is removed);
+ *     the HWO by its issuance time, then fetch time, so a lagging NWS node
+ *     can't bring back an older outlook.
+ *   - the attempt bookkeeping (last error, back-off) comes from the later
+ *     attempt.
+ */
+export function mergeRecords(a, b, dataset) {
+  if (!a) return b || null;
+  if (!b) return a;
+  const order = (DATASETS[dataset] || {}).dataOrder;
+  const rank = r => {
+    if (!r || !r.data) return [-1, -1];
+    const src = order === 'source' ? (Date.parse(r.sourceUpdated) || 0) : 0;
+    return [src, r.fetchedAt || 0];
+  };
+  const [as, af] = rank(a), [bs, bf] = rank(b);
+  const dataFrom = (bs > as || (bs === as && bf > af)) ? b : a;
+  const attemptFrom = (b.lastAttemptAt || 0) > (a.lastAttemptAt || 0) ? b : a;
+  return {
+    ...attemptFrom,
+    data: dataFrom.data,
+    sourceUpdated: dataFrom.sourceUpdated,
+    fetchedAt: dataFrom.fetchedAt
+  };
+}
+
+/** Merge with what is in the cache now, then write; returns the merged record. */
 async function writeRecord(cache, origin, dataset, rec, keepMs) {
-  if (!cache) return;
+  if (!cache) return rec;
+  const merged = mergeRecords(await readRecord(cache, origin, dataset), rec, dataset);
   try {
-    await cache.put(keyFor(origin, dataset, 'record'), new Response(JSON.stringify(rec), {
+    await cache.put(keyFor(origin, dataset, 'record'), new Response(JSON.stringify(merged), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${Math.floor(keepMs / 1000)}` }
     }));
   } catch (e) { /* the per-isolate copy still serves */ }
+  return merged;
 }
 
-async function isLocked(cache, origin, dataset, now) {
-  if (!cache) return false;
+async function readLock(cache, origin, dataset) {
+  if (!cache) return null;
   try {
     const hit = await cache.match(keyFor(origin, dataset, 'lock'));
-    if (!hit) return false;
-    const until = Number(await hit.text());
-    return Number.isFinite(until) && until > now;
+    if (!hit) return null;
+    const [until, token] = (await hit.text()).split(' ');
+    return { until: Number(until), token };
   } catch (e) {
-    return false;
+    return null;
   }
 }
 
-async function setLock(cache, origin, dataset, until) {
-  if (!cache) return;
+/**
+ * Try to become the one isolate that asks NWS. The Cache API has no
+ * compare-and-set, so: skip if someone holds a live lock, else write ours,
+ * wait a moment and read it back; a claim that landed after ours wins.
+ * Two isolates can still both win in a narrow window; that costs one extra
+ * NWS call. Their record writes are read-merge-write, also without
+ * compare-and-set, so two writes at the same moment can briefly leave the
+ * older record in the shared cache. What holds regardless: an isolate's own
+ * copy never moves back (mergeRecords on every read and write), the next
+ * write merges the newer data back in, and a page never takes an older copy
+ * than it has (isOlderResult in js/nws-api.js).
+ */
+async function claimLock(cache, origin, dataset, nowMs, sleep) {
+  if (!cache) return true;
+  const held = await readLock(cache, origin, dataset);
+  if (held && held.until > nowMs) return false;
+  const token = Math.random().toString(36).slice(2);
   try {
-    await cache.put(keyFor(origin, dataset, 'lock'), new Response(String(until), {
+    await cache.put(keyFor(origin, dataset, 'lock'), new Response(`${nowMs + LOCK_MS} ${token}`, {
       headers: { 'Cache-Control': `max-age=${Math.ceil(LOCK_MS / 1000)}` }
     }));
-  } catch (e) { /* best effort */ }
+  } catch (e) {
+    return true;   // can't coordinate: ask anyway
+  }
+  await sleep(LOCK_SETTLE_MS);
+  const now = await readLock(cache, origin, dataset);
+  return !now || now.token === token;
 }
 
 async function clearLock(cache, origin, dataset) {
@@ -196,11 +283,7 @@ async function clearLock(cache, origin, dataset) {
   try { await cache.delete(keyFor(origin, dataset, 'lock')); } catch (e) { /* expires anyway */ }
 }
 
-function newer(a, b) {
-  if (!a) return b;
-  if (!b) return a;
-  return (b.lastAttemptAt || 0) > (a.lastAttemptAt || 0) ? b : a;
-}
+const realSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // ────────────────────────────────────────────────────────────────
 // Refresh
@@ -221,6 +304,7 @@ async function refresh(dataset, cfg, deps, prev) {
       lastAttemptAt: startedAt,
       lastError: null,
       failures: 0,
+      failingSince: 0,
       nextAttemptAt: 0
     };
   } catch (err) {
@@ -236,11 +320,13 @@ async function refresh(dataset, cfg, deps, prev) {
       lastAttemptAt: startedAt,
       lastError: String((err && err.message) || 'NWS request failed').slice(0, 120),
       failures,
+      failingSince: (prev && prev.failingSince) || startedAt,
       nextAttemptAt: startedAt + wait
     };
   }
+  rec = mergeRecords(memory.get(dataset), rec, dataset);
+  rec = await writeRecord(cache, origin, dataset, rec, cfg.keep);
   memory.set(dataset, rec);
-  await writeRecord(cache, origin, dataset, rec, cfg.keep);
   await clearLock(cache, origin, dataset);
   return rec;
 }
@@ -258,7 +344,8 @@ function isDue(rec, cfg, nowMs) {
 export async function getRecord(dataset, deps) {
   const cfg = DATASETS[dataset];
   const { cache, origin, now, waitUntil } = deps;
-  let rec = newer(memory.get(dataset), await readRecord(cache, origin, dataset));
+  const sleep = deps.sleep || realSleep;
+  let rec = mergeRecords(memory.get(dataset), await readRecord(cache, origin, dataset), dataset);
   if (rec) memory.set(dataset, rec);
 
   const t = now();
@@ -270,22 +357,36 @@ export async function getRecord(dataset, deps) {
   if (!job) {
     const prev = rec;
     job = (async () => {
-      // Another isolate in this data centre is already asking NWS: keep
-      // serving what we have (null = "no refresh made"). With nothing to
-      // serve, ask anyway.
-      if (prev && await isLocked(cache, origin, dataset, t)) return null;
-      await setLock(cache, origin, dataset, t + LOCK_MS);
-      return refresh(dataset, cfg, deps, prev);
+      if (await claimLock(cache, origin, dataset, t, sleep)) {
+        return refresh(dataset, cfg, deps, prev);
+      }
+      // Another isolate in this data centre is asking NWS. With a copy,
+      // keep serving it (null = "no refresh made here"). Cold, wait for
+      // the winner's record rather than asking NWS too.
+      if (prev && prev.data) return null;
+      const deadline = Date.now() + COLD_WAIT_MS;   // real time, even under a test clock
+      while (Date.now() < deadline) {
+        await sleep(COLD_POLL_MS);
+        const theirs = await readRecord(cache, origin, dataset);
+        if (theirs && (theirs.lastAttemptAt || 0) >= t) {
+          const merged = mergeRecords(memory.get(dataset), theirs, dataset);
+          memory.set(dataset, merged);
+          return merged;
+        }
+      }
+      return refresh(dataset, cfg, deps, prev);   // the winner never wrote
     })().finally(() => inflight.delete(dataset));
     inflight.set(dataset, job);
   }
 
-  const hasGoodCopy = rec && rec.data && t - rec.fetchedAt < cfg.blockAfter;
-  if (hasGoodCopy) {
+  const age = rec && rec.data ? t - rec.fetchedAt : Infinity;
+  if (age < cfg.blockAfter) {
     if (waitUntil) waitUntil(job.catch(() => {}));
     return rec;
   }
-  if (!rec || !rec.data) return job;      // nothing to fall back on: wait
+  // Nothing to serve, or a copy too old to serve: wait for the answer
+  // (bounded by NWS's own timeout).
+  if (age > cfg.maxStale) return (await job) || rec;
   // An old copy: wait a little for NWS, then serve the copy and let the
   // refresh finish in the background.
   let timer;
@@ -321,9 +422,16 @@ export function buildBody(rec, nowMs) {
     ageSeconds: Math.max(0, Math.round((nowMs - rec.fetchedAt) / 1000)),
     lastAttemptAt: iso(rec.lastAttemptAt),
     lastError: rec.lastError || null,
+    failingForSeconds: failingFor(rec, nowMs),
     expiredRemoved,
     data
   };
+}
+
+/** How long NWS has been failing for us, in seconds (0 when it isn't). */
+function failingFor(rec, nowMs) {
+  if (!rec || !rec.lastError || !rec.failingSince) return 0;
+  return Math.max(0, Math.round((nowMs - rec.failingSince) / 1000));
 }
 
 function jsonResponse(status, body, extra = {}) {
@@ -355,6 +463,7 @@ export async function serveSnapshot(dataset, context, overrides = {}) {
     fetchFn: overrides.fetch || fetch,
     now: overrides.now || Date.now,
     waitBudgetMs: overrides.waitBudgetMs,
+    sleep: overrides.sleep,
     waitUntil: waitUntil ? waitUntil.bind(context) : null
   };
 
@@ -362,20 +471,29 @@ export async function serveSnapshot(dataset, context, overrides = {}) {
   try {
     rec = await getRecord(dataset, deps);
   } catch (err) {
-    rec = null;
+    // A fault in this code, not NWS: answer 500 so pages treat the
+    // snapshot as unavailable and their normal (gated) fallback applies.
+    // A 503 "error" would read as "NWS failing" and hold them off.
+    return jsonResponse(500, { schema: SCHEMA, dataset, status: 'fault', lastError: 'Snapshot function failed', data: null });
   }
 
   const nowMs = deps.now();
-  if (!rec || !rec.data) {
+  const cfg = DATASETS[dataset];
+  const tooOld = rec && rec.data && nowMs - rec.fetchedAt > cfg.maxStale;
+  if (!rec || !rec.data || tooOld) {
+    // Unavailable. Retry-After tells pages when we will next ask NWS.
+    const retryIn = rec && rec.nextAttemptAt ? Math.ceil((rec.nextAttemptAt - nowMs) / 1000) : 0;
     return jsonResponse(503, {
       schema: SCHEMA,
       dataset,
       status: 'error',
       servedAt: iso(nowMs),
+      lastGoodAt: iso(rec && rec.data ? rec.fetchedAt : 0),
       lastAttemptAt: iso(rec && rec.lastAttemptAt),
-      lastError: (rec && rec.lastError) || 'No NWS data available yet',
+      lastError: tooOld && !(rec && rec.lastError) ? 'Copy too old' : ((rec && rec.lastError) || 'No NWS data available yet'),
+      failingForSeconds: failingFor(rec, nowMs),
       data: null
-    }, { 'Retry-After': '30' });
+    }, { 'Retry-After': String(Math.min(120, Math.max(5, retryIn))) });
   }
 
   return jsonResponse(200, buildBody(rec, nowMs));

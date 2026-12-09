@@ -2,6 +2,18 @@
 
 Moved out of `CLAUDE.md` on 2026-10-25 so it is not loaded into every session. Newest first. The public changelog is `data/changelog.json`.
 
+### 2026-12-09 — Snapshot review fixes (Codex review of `3fe2ec8`)
+
+- **Not green on old data** (`js/nws-api.js`): "No active alerts" and a green header only on fresh data (up to 3 refreshes old). Stale data, and data past `MAX_AGE` (alerts 5 min, HWO 60 min), show a `.callout.warning` notice with the last update time and links to weather.gov/ffc and alerts.weather.gov; alerts still on file stay listed under it (minus expired ones). The Spotter Activation card does the same: on stale data a "No activation" outlook shows as a neutral "Spotter activation status not confirmed" item under the notice (header navy); red and yellow stay as they are; past 60 min it shows "unavailable" with a link to the NWS outlook. The cold "unavailable" state keeps the header navy (it was blue).
+- **Never older data**: a refresh that returns an older copy than the one on screen (a lagging snapshot after a direct NWS answer, or a slow reply) is ignored. Alerts rank by fetch time, the HWO by issuance time first.
+- **Function concurrency** (`functions/api/_snapshot.js`): cold requests now respect the lock too (the loser polls for the winner's record); the lock carries an owner token that is read back after claiming; every record read and write is merged (`mergeRecords`: data from the newer copy, bookkeeping from the later attempt). The Cache API has no compare-and-set, so two isolates writing at the same moment can briefly leave the older record in the shared cache; an isolate's own copy never moves back, the next write merges the newer data in again, and pages ignore older copies (`isOlderResult`). Tests run two module instances on one cache. A fault in the function itself now answers 500 (not a 503 "NWS failing"), so pages keep their normal fallback.
+- **Herd control**: a 503 from our endpoint (NWS failing for us) no longer sends cold pages to NWS; only 10 minutes of NWS failure (`failingForSeconds`) or an unreachable endpoint does. Direct requests wait a random 0–10s (cold) / 0–30s (data on screen), spread over `Retry-After` (capped 60s); the snapshot isn't asked again before `Retry-After`.
+- **Maximum stale age**: the function answers 503 `status: "error"` with `lastGoodAt` and `Retry-After` past 5 min (alerts) / 60 min (HWO); a copy that old waits for NWS instead of being served.
+- **Lifecycle**: one-shot redraw timers at the next alert expiry and the next fresh→stale→unavailable change; a tab that is shown again (or comes back online) redraws at once, but not on a plain window focus, so keyboard focus in the list isn't lost; an open alert modal closes when its alert expires or is dropped, and the live region says why.
+- **Validation**: snapshot, fallback and upstream replies are checked for shape and capped at 5 MB; timeouts now cover the body (direct NWS requests used to stop timing once headers arrived).
+- **Accessibility**: hidden polite live region `#weather-data-status` on `index.html` (new `.sr-only` class) reads out stale/unavailable/recovered. The stale status text is 5.2:1 (light) and 6.5:1 (dark) on the status bar.
+- Tests: `test_snapshot.mjs` 63, `test_snapshot_client.js` 71 (fake DOM, clock and timers). `APP_VERSION` → `20261209a`.
+
 ### 2026-12-09 — Shared NWS snapshots on Cloudflare (scaling review finding 5)
 
 Every visitor's browser used to call api.weather.gov itself: about 3 requests per cold visit, then alerts every minute and the HWO every two minutes per visible tab (1,000 cold visitors in a minute ≈ 3,000 NWS requests; NWS's rate limit is unknown).
