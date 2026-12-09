@@ -12,7 +12,7 @@ The **Georgia SKYWARN** website (`georgiaskywarn.com`) is a static HTML/CSS webs
 ## Repository Structure
 
 Layout: HTML pages in the root; `css/style.css`; `js/` (loaded through `js/loader.js`); `data/` (JSON); `assets/`;
-`404.html` (Cloudflare Pages serves it, with a 404 status, for any unknown URL); `_redirects` (Pages redirects); `_headers` (Pages response headers); `scripts/serve.py` (local server that behaves like Pages). Run `ls` for the current file list.
+`404.html` (Cloudflare Pages serves it, with a 404 status, for any unknown URL); `_redirects` (Pages redirects); `_headers` (Pages response headers); `scripts/serve.py` (local server that behaves like Pages); `functions/` (Cloudflare Pages Functions: `/api/alerts` and `/api/hwo`, the shared NWS snapshots; Pages requires this folder name, so it is the one allowed extra top-level folder). Run `ls` for the current file list.
 
 ### ⚠️ CRITICAL: Directory Structure Requirements
 
@@ -161,17 +161,13 @@ Alerts are cached in `localStorage` under `ffc-all-watches-warnings` (TTL in `co
 
 ### NWS Weather API Integration
 
-**Endpoint**: `https://api.weather.gov/alerts/active?zone={zones}`
+**Browsers read our snapshots, not NWS** (2026-12-09, scaling review finding 5). `functions/api/_snapshot.js` (served as `/api/alerts` and `/api/hwo`) asks NWS for `alerts/active?area=GA` and the FFC HWO, keeps the copy in Cloudflare's Cache API (per data centre), and shares it with every visitor: about 3 NWS calls a minute per data centre (alerts every 30s, HWO list every 60s, HWO text only when a new outlook is issued), whatever the visitor count. On NWS failure it keeps the last good copy, answers `status: "stale"` with `fetchedAt` (our last good fetch) and `sourceUpdated` (NWS's time), and backs off. It drops alerts past `expires` every time it answers; the page drops them again on every draw. **After any change in `functions/`, run `node scripts/test_snapshot.mjs`**; after a change to the refresh code in `nws-api.js`, run `node scripts/test_snapshot_client.js`. `_headers` does not apply to Function responses; the function sets its own (`no-store`, `nosniff`).
 
-**Zones**: GAZ001 to GAZ118 (NWS Atlanta forecast area)
+The page falls back to api.weather.gov directly only when the snapshot is unreachable (nothing on screen yet, or 2 misses in a row), or has been `stale` for 10 minutes; never for a short NWS outage. Rules and reasons: "SNAPSHOTS" in `js/nws-api.js`. `scripts/serve.py` doesn't run Functions, so locally the page uses that fallback (real NWS); to test the snapshots, run `npx wrangler pages dev . --binding NWS_BASE=http://127.0.0.1:<port>` against a mock NWS (`NWS_BASE` is for testing only; production leaves it unset).
 
-**Required Headers**:
-```javascript
-const USER_AGENT = 'GeorgiaSKYWARN-Site (kq4jp@pm.me)';
-fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-```
+**User-Agent** for NWS (both the function and the fallback): `GeorgiaSKYWARN-Site (kq4jp@pm.me)`. Don't add other contact details.
 
-Alerts are filtered to `senderName` containing "NWS Peachtree City"; alerts refresh every 60 seconds and the HWO (spotter activation) every 2 minutes, matching NWS's own cache (`alerts/active` sends `max-age=5`, the HWO list `max-age=120`). **These must stay real-time**: the refresh timers call `loadAlerts(true)` / `loadDashboard(true)`, which skip the saved copy (the saved copy only speeds up page load and shares data between tabs). Never make a timer call the cached path: it did once, found a copy a few hundred ms short of expiring, and skipped the fetch, so alerts really refreshed every 10 minutes and the HWO every 30. A failed refresh keeps the alerts already on screen and flags them "Not updated since" after 3 missed refreshes. `_headers` never touches this data (it is fetched from api.weather.gov with `cache: 'reload'`).
+Alerts are filtered to `senderName` containing "NWS Peachtree City"; the page refreshes alerts about every 60 seconds and the HWO (spotter activation) about every 2 minutes (±15% jitter, exponential back-off on failure: `NWS_API` in `core.js`). **These must stay real-time**: each refresh calls `loadAlerts(true)` / `loadDashboard(true)` through `runFeed()`, which skip the saved copy (the saved copy only speeds up page load and shares data between tabs). Never make a refresh call the cached path: it did once, found a copy a few hundred ms short of expiring, and skipped the fetch, so alerts really refreshed every 10 minutes and the HWO every 30. A failed refresh keeps the alerts already on screen (minus any that expire) and flags them "Not updated since" (or "NWS not responding. Last update:") after 3 missed refreshes.
 
 **Alert Classification**:
 - **WARNING** (Red): Contains "warning" in `event` field

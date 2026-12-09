@@ -44,8 +44,15 @@
     OFFICE: 'FFC',
     OFFICE_NAME: 'NWS Peachtree City',
     TIMEOUT: 10000, // 10 seconds
-    RETRY_DELAY_BASE: 2000, // 2 seconds (for exponential backoff)
-    MAX_RETRIES: 3
+    // Our own shared copies of the NWS data (functions/api/, 2026-12-09).
+    // The page reads these, not api.weather.gov; see nws-api.js "SNAPSHOTS".
+    SNAPSHOT_URLS: { ALERTS: '/api/alerts', HWO: '/api/hwo' },
+    SNAPSHOT_TIMEOUT: 12000,                // above the function's own worst case (3s wait, 6s NWS timeout)
+    JITTER: 0.15,                           // each refresh lands within ±15% of its interval
+    BACKOFF_MAX: { ALERTS: 4 * 60 * 1000, HWO: 8 * 60 * 1000 }, // longest wait after failures
+    FALLBACK_AFTER_FAILURES: 2,             // snapshot misses in a row before asking NWS directly
+    FALLBACK_MAX_DELAY: 30 * 1000,          // random wait before that direct request
+    STALE_FALLBACK_AFTER: 10 * 60 * 1000    // a "stale" snapshot this old also allows a direct request
   };
 
   // UI configuration

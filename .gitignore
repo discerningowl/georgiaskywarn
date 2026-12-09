@@ -16,14 +16,22 @@ config.local.json
 
 # Local-only tooling — never upload
 # (except serve.py: the local server the docs tell everyone to use,
-# update_page_dates.py for the pre-commit hook, and test_activation.js,
-# the spotter-activation check; all three hold nothing private)
+# update_page_dates.py for the pre-commit hook, test_activation.js,
+# the spotter-activation check, and the two weather-snapshot checks; none
+# holds anything private)
 scripts/*
 !scripts/serve.py
 !scripts/update_page_dates.py
 !scripts/test_activation.js
+!scripts/test_snapshot.mjs
+!scripts/test_snapshot_client.js
 
 # Added per ~/Developer gitignore rule
 __pycache__/
 .venv
 .claude/settings.local.json
+
+# Wrangler's local state (wrangler pages dev)
+.wrangler/
+.dev.vars
+node_modules/

@@ -6,8 +6,21 @@
  *          - Fetch functions with timeout and retry logic
  *          - Cache management
  *          - Common constants and configuration
- * Version: 20261012a
+ * Version: 20261209
  * Change-log:
+ *   • 2026-12-09 – SCALING: read shared snapshots instead of calling NWS
+ *                  - Alerts and the HWO now come from /api/alerts and /api/hwo
+ *                    (Cloudflare Pages Functions, functions/api/), which ask
+ *                    NWS once per refresh window for every visitor.
+ *                  - Refreshes run on setTimeout chains with ±15% jitter and
+ *                    exponential back-off (alerts up to 4 min, HWO up to 8);
+ *                    focus/online/visibility go through the same schedule.
+ *                  - Direct NWS requests are a gated fallback only (see
+ *                    "SNAPSHOTS" below); no more 2/4/8s in-call retries.
+ *                  - Expired alerts are dropped on every draw, including the
+ *                    redraw after a failed refresh.
+ *                  - "NWS not responding. Last update: ..." when the snapshot
+ *                    says NWS is failing and the data is 3+ refreshes old.
  *   • 2026-10-12a – FEATURE: Alert type filter on Active Area Alerts
  *                  - The "Warnings | Watches | Alerts" count row in the status
  *                    bar is now three toggle buttons (aria-pressed), all on by
@@ -183,11 +196,38 @@
   // gaps are closed now that the data files carry real, NWS-sourced codes.
 
   // ========================================================================
-  // UTILITY FUNCTIONS
+  // SNAPSHOTS (2026-12-09)
   // ========================================================================
+  // The page reads our own shared copies of the NWS data, /api/alerts and
+  // /api/hwo (functions/api/_snapshot.js), instead of calling api.weather.gov
+  // from every browser. Cloudflare asks NWS about three times a minute per
+  // data centre however many people have the page open.
+  //
+  // A snapshot answer carries:
+  //   status        "ok", or "stale" when NWS is failing and this is the last
+  //                 good copy
+  //   fetchedAt     when Cloudflare last got a good answer from NWS
+  //   sourceUpdated NWS's own time for that answer
+  //   servedAt / ageSeconds, so a wrong clock here can't misjudge age
+  //
+  // DIRECT NWS FALLBACK. The page asks api.weather.gov itself only when our
+  // snapshot can't help:
+  //   - the snapshot is unreachable (network error, 404, 5xx, Cloudflare's
+  //     daily Functions limit, a bad body) and either nothing is on screen
+  //     yet, or it has missed FALLBACK_AFTER_FAILURES times in a row; or
+  //   - the snapshot has been "stale" for STALE_FALLBACK_AFTER (10 min).
+  //     That covers NWS refusing Cloudflare while still answering browsers.
+  // A short NWS failure (stale for under 10 minutes) never sends browsers to
+  // NWS: they would only add load to a server that is already struggling.
+  // Worst case this is the load the site always put on NWS, never more:
+  // one attempt per refresh (no quick retries), after a random wait of up
+  // to 30s when something is already on screen. Failed direct requests back
+  // off on their own (doubling up to the feed's cap) even while the snapshot
+  // keeps answering, and the snapshot is tried first every time, so the
+  // page moves back to it on its own.
 
   /**
-   * Fetch with timeout support
+   * Fetch with timeout support (direct NWS requests only)
    * @param {string} url - The URL to fetch
    * @param {Object} options - Fetch options
    * @param {number} timeout - Timeout in milliseconds
@@ -215,132 +255,206 @@
     }
   }
 
-  // Note: createCache() function now provided by UTILS module
-
-  // ========================================================================
-  // NWS API FUNCTIONS
-  // ========================================================================
-
-  /**
-   * Fetches active alerts from NWS API with retry logic and exponential backoff
-   * Query by area=GA to get ALL Georgia alerts (both zone and county-based)
-   * Filter to NWS Peachtree City alerts on client side
-   * @param {number} retries - Number of retry attempts
-   * @returns {Promise<Object>} - Alert data from API
-   */
-  async function fetchAlerts(retries = 3) {
-    console.log('[NWS API] Fetching alerts...');
-
-    // Fetch from API with retry logic
-    // IMPORTANT: Query by area=GA to get BOTH zone-based AND county-based alerts
-    // (Flash flood warnings use county codes, not zone codes)
-    for (let i = 0; i < retries; i++) {
-      try {
-        const url = `${NWS_API.BASE_URL}/alerts/active?area=GA`;
-        console.log('[NWS API] Fetching fresh Georgia alerts (cache: reload)...');
-        const resp = await fetchWithTimeout(url);
-
-        // Handle rate limiting and service unavailability
-        if (resp.status === 503 || resp.status === 429) {
-          if (i < retries - 1) {
-            const delay = NWS_API.RETRY_DELAY_BASE * Math.pow(2, i); // Exponential backoff: 2s, 4s, 8s
-            console.warn(`[NWS API] Rate limited or service unavailable (${resp.status}), retrying in ${delay}ms...`);
-            await new Promise(resolve => setTimeout(resolve, delay));
-            continue;
-          }
-        }
-
-        if (!resp.ok) {
-          throw new Error(`NWS API error: ${resp.status} ${resp.statusText}`);
-        }
-
-        const json = await resp.json();
-        console.log(`[NWS API] Successfully fetched ${json.features?.length || 0} alerts`);
-        return json;
-
-      } catch (err) {
-        if (i === retries - 1) {
-          console.error('[NWS API] All retry attempts failed:', err);
-          throw err;
-        }
-        // Exponential backoff before retry
-        const delay = NWS_API.RETRY_DELAY_BASE * Math.pow(2, i);
-        console.warn(`[NWS API] Fetch failed, retrying in ${delay}ms...`, err.message);
-        await new Promise(resolve => setTimeout(resolve, delay));
-      }
-    }
+  /** A delay within ±JITTER of `ms`, so open pages don't refresh in step. */
+  function jittered(ms, rand = Math.random) {
+    return Math.round(ms * (1 - NWS_API.JITTER + 2 * NWS_API.JITTER * rand()));
   }
 
   /**
-   * Fetches the latest Hazardous Weather Outlook (HWO) from NWS Atlanta
+   * Wait before the next refresh: the interval while things work, doubling
+   * per failure in a row up to a cap, always jittered.
+   */
+  function nextDelay(interval, failures, maxBackoff, rand = Math.random) {
+    const base = failures > 0 ? Math.min(interval * Math.pow(2, failures - 1), maxBackoff) : interval;
+    return jittered(base, rand);
+  }
+
+  /**
+   * Hide an alert once its `expires` time has passed (the same rule as
+   * functions/api/_snapshot.js). `ends` is not used: NWS keeps the alert
+   * active until the message expires or is updated, and so do we.
+   */
+  function isAlertExpired(feature, nowMs) {
+    const t = Date.parse(feature && feature.properties && feature.properties.expires);
+    return Number.isFinite(t) && t <= nowMs;
+  }
+
+  /**
+   * Should this refresh ask NWS directly? See DIRECT NWS FALLBACK above.
+   * @param {Object} outcome - {kind: 'snapshot'|'unavailable', body?, ageMs?}
+   * @param {boolean} hasData - something is already on screen
+   * @param {number} missesInARow - snapshot misses including this one
+   */
+  function shouldFallBack(outcome, hasData, missesInARow) {
+    if (outcome.kind === 'snapshot') {
+      return outcome.body.status === 'stale' && outcome.ageMs >= NWS_API.STALE_FALLBACK_AFTER;
+    }
+    return !hasData || missesInARow >= NWS_API.FALLBACK_AFTER_FAILURES;
+  }
+
+  /**
+   * Ask our snapshot endpoint once.
+   * @returns {Promise<Object>} {kind:'snapshot', body, ageMs, fetchedAt, clockOffset}
+   *   or {kind:'unavailable', error}
+   */
+  async function fetchSnapshot(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), NWS_API.SNAPSHOT_TIMEOUT);
+    try {
+      const resp = await fetch(url, { cache: 'no-store', signal: controller.signal });
+      const receivedAt = Date.now();
+      let body = null;
+      try { body = await resp.json(); } catch (e) { /* a 404 page or a Cloudflare error page */ }
+      if (!resp.ok || !body || body.schema !== 1 || !body.data) {
+        return { kind: 'unavailable', error: `snapshot HTTP ${resp.status}` };
+      }
+      const ageMs = Math.max(0, (Number(body.ageSeconds) || 0) * 1000);
+      const servedAt = Date.parse(body.servedAt);
+      return {
+        kind: 'snapshot',
+        body,
+        ageMs,
+        fetchedAt: receivedAt - ageMs,   // on this device's clock
+        clockOffset: Number.isFinite(servedAt) ? servedAt - receivedAt : 0
+      };
+    } catch (err) {
+      return { kind: 'unavailable', error: err.message || 'snapshot unreachable' };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // ========================================================================
+  // DIRECT NWS REQUESTS (fallback only)
+  // ========================================================================
+
+  /**
+   * Fetch active Georgia alerts straight from NWS, once (no quick retries:
+   * those bunched every open page together after an outage). The caller
+   * keeps only NWS Peachtree City's alerts.
+   * @returns {Promise<Object>} - Alert data from API
+   */
+  async function fetchAlerts() {
+    // Query by area=GA to get BOTH zone-based AND county-based alerts
+    // (Flash flood warnings use county codes, not zone codes)
+    const resp = await fetchWithTimeout(`${NWS_API.BASE_URL}/alerts/active?area=GA`);
+    if (!resp.ok) throw new Error(`NWS API error: ${resp.status} ${resp.statusText}`);
+    const json = await resp.json();
+    console.log(`[NWS API] Direct fetch: ${json.features?.length || 0} alerts`);
+    return json;
+  }
+
+  /**
+   * Fetch the latest Hazardous Weather Outlook straight from NWS, once.
    * @returns {Promise<Object>} - HWO product data {issuanceTime, productText, id}
    */
   async function fetchHazardousOutlook() {
-    console.log('[NWS API] Fetching Hazardous Weather Outlook...');
-
-    try {
-      // First, get the list of HWO products for FFC
-      const listUrl = `${NWS_API.BASE_URL}/products/types/HWO/locations/${NWS_API.OFFICE}`;
-      console.log('[NWS API] Fetching HWO list (cache: reload)...');
-      const listResp = await fetchWithTimeout(listUrl);
-
-      if (!listResp.ok) {
-        throw new Error(`NWS API error: ${listResp.status} ${listResp.statusText}`);
-      }
-
-      const listData = await listResp.json();
-
-      if (!listData['@graph'] || listData['@graph'].length === 0) {
-        throw new Error('No HWO products found for FFC');
-      }
-
-      // Get the most recent product (first in list)
-      const latestProduct = listData['@graph'][0];
-      const productUrl = latestProduct['@id'];
-
-      console.log('[NWS API] Fetching latest HWO product (cache: reload)...');
-      const productResp = await fetchWithTimeout(productUrl);
-
-      if (!productResp.ok) {
-        throw new Error(`Product fetch error: ${productResp.status}`);
-      }
-
-      const productData = await productResp.json();
-
-      console.log('[NWS API] Successfully fetched HWO');
-      return {
-        issuanceTime: productData.issuanceTime,
-        productText: productData.productText,
-        id: productData.id
-      };
-
-    } catch (err) {
-      console.error('[NWS API] HWO fetch error:', err);
-      throw err;
+    const listUrl = `${NWS_API.BASE_URL}/products/types/HWO/locations/${NWS_API.OFFICE}`;
+    const listResp = await fetchWithTimeout(listUrl);
+    if (!listResp.ok) throw new Error(`NWS API error: ${listResp.status} ${listResp.statusText}`);
+    const listData = await listResp.json();
+    if (!listData['@graph'] || listData['@graph'].length === 0) {
+      throw new Error('No HWO products found for FFC');
     }
+    const productResp = await fetchWithTimeout(listData['@graph'][0]['@id']);
+    if (!productResp.ok) throw new Error(`Product fetch error: ${productResp.status}`);
+    const productData = await productResp.json();
+    return {
+      issuanceTime: productData.issuanceTime,
+      productText: productData.productText,
+      id: productData.id
+    };
   }
 
   // ========================================================================
   // DASHBOARD FUNCTIONS
   // ========================================================================
 
-  // Dashboard-specific cache and state (using UTILS.createCache)
+  // Saved copies in localStorage (same key names as before): they let a new
+  // tab or a reload show data at once. Each holds a "result" (see getFeed).
   const dashboardCache = window.UTILS.createCache(CACHE_KEYS.HWO, CACHE_TTL.HWO);
   const alertsCache = window.UTILS.createCache(CACHE_KEYS.ALERTS, CACHE_TTL.ALERTS);
   let currentOutlookData = null;
   let currentActivationLevel = 'green'; // Track current activation level for modal colors
   let alertDataCache = [];
-  const AUTO_REFRESH = window.CONFIG.UI.AUTO_REFRESH_INTERVAL;
 
   // Newest data that rendered, kept in memory so a failed refresh (or a filter
   // click after the 1-minute cache expired) never blanks alerts that were
-  // already on screen. *FetchAt is when NWS last answered, not when we redrew.
+  // already on screen. *FetchAt is when NWS last answered (on this device's
+  // clock), not when we redrew.
   let lastAlertData = null;
   let lastAlertFetchAt = 0;
+  let lastAlertStatus = 'ok';
+  let alertClockOffset = 0;   // server clock minus ours, for the expiry check
   let lastHwoFetchAt = 0;
-  let alertsInFlight = false;
-  let hwoInFlight = false;
+  let lastHwoStatus = 'ok';
   const STALE_AFTER_TICKS = 3; // flag data older than this many refresh intervals
+
+  // One entry per dataset: where to ask, how often, and refresh state.
+  const feeds = {
+    alerts: {
+      name: 'alerts',
+      url: NWS_API.SNAPSHOT_URLS.ALERTS,
+      interval: CACHE_TTL.ALERTS,
+      maxBackoff: NWS_API.BACKOFF_MAX.ALERTS,
+      direct: async () => fetchAlerts(),
+      failures: 0, snapshotMisses: 0, inFlight: false, timer: null, nextDueAt: 0,
+      directFailures: 0, nextDirectAt: 0
+    },
+    hwo: {
+      name: 'hwo',
+      url: NWS_API.SNAPSHOT_URLS.HWO,
+      interval: CACHE_TTL.HWO,
+      maxBackoff: NWS_API.BACKOFF_MAX.HWO,
+      direct: async () => fetchHazardousOutlook(),
+      failures: 0, snapshotMisses: 0, inFlight: false, timer: null, nextDueAt: 0,
+      directFailures: 0, nextDirectAt: 0
+    }
+  };
+
+  /**
+   * Get fresh data for a feed: our snapshot first, NWS directly only when
+   * shouldFallBack() says so.
+   * @returns {Promise<Object>} result {data, fetchedAt, status, source, clockOffset}
+   * @throws when neither answered
+   */
+  async function getFeed(feed, hasData, opts = {}) {
+    const outcome = await fetchSnapshot(feed.url);
+    feed.snapshotMisses = outcome.kind === 'snapshot' ? 0 : feed.snapshotMisses + 1;
+
+    const snapResult = outcome.kind === 'snapshot' ? {
+      data: outcome.body.data,
+      fetchedAt: outcome.fetchedAt,
+      status: outcome.body.status,
+      sourceUpdated: outcome.body.sourceUpdated,
+      source: 'snapshot',
+      clockOffset: outcome.clockOffset
+    } : null;
+
+    // Not now: the rules say no, or the last direct request failed and its
+    // back-off hasn't run out.
+    if (!shouldFallBack(outcome, hasData, feed.snapshotMisses) || Date.now() < feed.nextDirectAt) {
+      if (snapResult) return snapResult;
+      throw new Error(outcome.error);
+    }
+
+    if (hasData && !opts.noFallbackDelay) {
+      const wait = Math.round(Math.random() * NWS_API.FALLBACK_MAX_DELAY);
+      await new Promise(resolve => setTimeout(resolve, wait));
+    }
+    console.warn(`[NWS API] ${feed.name}: snapshot ${outcome.kind === 'snapshot' ? 'stale' : 'unavailable'}, asking NWS directly`);
+    try {
+      const data = await feed.direct();
+      feed.directFailures = 0;
+      feed.nextDirectAt = 0;
+      return { data, fetchedAt: Date.now(), status: 'ok', sourceUpdated: null, source: 'nws', clockOffset: 0 };
+    } catch (err) {
+      feed.directFailures++;
+      feed.nextDirectAt = Date.now() + nextDelay(feed.interval, feed.directFailures + 1, feed.maxBackoff);
+      if (snapResult) return snapResult;   // stale beats nothing
+      throw err;
+    }
+  }
 
   /**
    * Sanitize HTML to prevent XSS
@@ -785,10 +899,14 @@
    * @returns {Object} - {html: string, severity: 'red'|'yellow'|'blue'|'green', counts: Object}
    */
   function renderAllAlerts(data) {
+    // Checked on every draw, against the server's clock where we know it,
+    // so an alert never stays on screen past its expiry, even when the last
+    // refresh failed and these are the alerts from an earlier answer.
+    const nowMs = Date.now() + alertClockOffset;
     const features = (data.features || []).filter(f => {
       const p = f.properties;
       // Filter for NWS Peachtree City/FFC alerts (includes both zone and county-based alerts)
-      return p.senderName?.includes('NWS Peachtree City');
+      return p.senderName?.includes('NWS Peachtree City') && !isAlertExpired(f, nowMs);
     });
 
     // Deduplicate by ID
@@ -947,22 +1065,27 @@
 
   /**
    * Show when NWS last answered, and flag it when that is too long ago.
-   * The time is the fetch time, not the redraw time: a filter click or a
-   * render from the saved copy must not make old data look fresh.
+   * The time is when NWS answered (the snapshot's fetchedAt), not the redraw
+   * time: a filter click, a saved copy or a shared snapshot must not make
+   * old data look fresh.
    * @param {string} elementId
-   * @param {number} fetchedAt - ms since epoch
+   * @param {number} fetchedAt - ms since epoch, on this device's clock
    * @param {number} interval - refresh interval in ms
+   * @param {string} status - 'ok', or 'stale' when the snapshot says NWS is failing
    */
-  function stampFreshness(elementId, fetchedAt, interval) {
+  function stampFreshness(elementId, fetchedAt, interval, status = 'ok') {
     const el = document.getElementById(elementId);
     if (!el || !fetchedAt) return;
     const stale = Date.now() - fetchedAt > STALE_AFTER_TICKS * interval;
-    window.UTILS.updateTimestampElement(elementId, stale ? '\u26A0 Not updated since: ' : 'Updated: ', new Date(fetchedAt));
+    const prefix = !stale ? 'Updated: '
+      : status === 'stale' ? '⚠ NWS not responding. Last update: '
+      : '⚠ Not updated since: ';
+    window.UTILS.updateTimestampElement(elementId, prefix, new Date(fetchedAt));
     el.classList.toggle('is-stale', stale);
   }
 
   function updateAlertsTimestamp() {
-    stampFreshness('alert-last-update', lastAlertFetchAt, CACHE_TTL.ALERTS);
+    stampFreshness('alert-last-update', lastAlertFetchAt, CACHE_TTL.ALERTS, lastAlertStatus);
   }
 
   /**
@@ -983,82 +1106,125 @@
   }
 
   /**
+   * Draw the alerts (and header colour and counts) from lastAlertData.
+   * Also used after a failed refresh, so an alert that has expired since
+   * the last good answer leaves the screen on time.
+   */
+  function drawAlerts() {
+    const container = document.getElementById('alerts-container');
+    const loading = document.getElementById('alerts-loading');
+    if (!container || !lastAlertData) return;
+    if (loading) loading.style.display = 'none';
+    const result = renderAllAlerts(lastAlertData);
+    container.innerHTML = result.html;
+    updateAlertHeaderColor(result.severity);
+    updateAlertCountSummary(result.counts);
+    attachAlertClickHandlers();
+    updateAlertsTimestamp();
+    scheduleExpiryRedraw();
+  }
+
+  /**
+   * Milliseconds until the next alert on file expires (null if none will).
+   * Exported for scripts/test_snapshot_client.js.
+   */
+  function nextExpiryDelay(features, nowMs) {
+    let soonest = Infinity;
+    (features || []).forEach(f => {
+      const t = Date.parse(f && f.properties && f.properties.expires);
+      if (Number.isFinite(t) && t > nowMs && t < soonest) soonest = t;
+    });
+    return soonest === Infinity ? null : soonest - nowMs;
+  }
+
+  // Redraws are otherwise tied to refreshes (a minute apart, several while
+  // backing off), so an alert could outlive its expiry on screen by that
+  // long. This one-shot timer redraws just after the next one expires.
+  let expiryTimer = null;
+  function scheduleExpiryRedraw() {
+    clearTimeout(expiryTimer);
+    expiryTimer = null;
+    const delay = nextExpiryDelay(lastAlertData && lastAlertData.features, Date.now() + alertClockOffset);
+    // setTimeout can't wait longer than ~24.8 days; nothing here lives that long
+    if (delay === null || delay > 2147483000) return;
+    expiryTimer = setTimeout(drawAlerts, delay + 500);
+  }
+
+  /**
    * Load and display alerts
    * Updates both alert content and card header color based on highest severity
-   * @param {boolean} force - true on the refresh timers: always ask NWS. false on
-   *   page load: a copy fetched under a minute ago (by this or another tab) is fine.
+   * @param {boolean} force - true on the refresh timers: always ask. false on
+   *   page load: a copy received under a minute ago (by this or another tab) is fine.
+   * @returns {Promise<boolean>} true when fresh data arrived
    */
   async function loadAlerts(force = false) {
+    const feed = feeds.alerts;
     const container = document.getElementById('alerts-container');
     const loading = document.getElementById('alerts-loading');
 
-    if (!container || !loading) return;
-    if (alertsInFlight) return;
-    alertsInFlight = true;
+    if (!container || !loading) return false;
+    if (feed.inFlight) return false;
+    feed.inFlight = true;
 
     try {
-      let data = force ? null : alertsCache.get();
-      let fetchedAt;
-      if (data) {
-        fetchedAt = alertsCache.getTimestamp();
-      } else {
-        data = await fetchAlerts();
-        alertsCache.set(data);
-        fetchedAt = Date.now();
+      let result = force ? null : alertsCache.get();
+      if (!result || !result.data) {
+        result = await getFeed(feed, !!lastAlertData);
+        alertsCache.set(result);
       }
-      lastAlertData = data;
-      lastAlertFetchAt = fetchedAt;
-
-      loading.style.display = 'none';
-      const result = renderAllAlerts(data);
-      container.innerHTML = result.html;
-      updateAlertHeaderColor(result.severity);
-      updateAlertCountSummary(result.counts);
-      attachAlertClickHandlers();
-      updateAlertsTimestamp();
+      lastAlertData = result.data;
+      lastAlertFetchAt = result.fetchedAt;
+      lastAlertStatus = result.status;
+      alertClockOffset = result.clockOffset || 0;
+      drawAlerts();
+      return true;
 
     } catch (err) {
       console.error('[Dashboard] Alerts load error:', err);
       loading.style.display = 'none';
       if (lastAlertData) {
-        // Keep the alerts already on screen; the time above them now reads
-        // "Not updated since" once they are 3 refreshes old.
-        updateAlertsTimestamp();
-        return;
+        // Keep the alerts already on screen, minus any that have expired
+        // since; the time above them reads "Not updated since" once they
+        // are 3 refreshes old.
+        drawAlerts();
+        return false;
       }
       container.innerHTML = `
         <div class="callout warning">
           <p class="center">
             <strong>Unable to load alerts at this time.</strong><br>
             The National Weather Service API may be temporarily unavailable.<br>
-            Please check <a href="https://www.weather.gov/ffc/" target="_blank" rel="noopener noreferrer">NWS Atlanta</a> directly.
+            Please check <a href="https://www.weather.gov/ffc/" target="_blank" rel="noopener noreferrer">NWS Atlanta</a> or <a href="https://alerts.weather.gov/" target="_blank" rel="noopener noreferrer">NWS alerts</a> directly.
           </p>
         </div>
       `;
       // Set header to gray/neutral on error
       updateAlertHeaderColor('blue');
+      return false;
     } finally {
-      alertsInFlight = false;
+      feed.inFlight = false;
     }
   }
 
   /**
    * Load and display dashboard (spotter activation status from the HWO)
-   * @param {boolean} force - true on the refresh timers: always ask NWS.
+   * @param {boolean} force - true on the refresh timers: always ask.
+   * @returns {Promise<boolean>} true when fresh data arrived
    */
   async function loadDashboard(force = false) {
-    if (hwoInFlight) return;
-    hwoInFlight = true;
+    const feed = feeds.hwo;
+    if (feed.inFlight) return false;
+    feed.inFlight = true;
 
     try {
-      let outlook = force ? null : dashboardCache.get();
-      if (outlook) {
-        lastHwoFetchAt = dashboardCache.getTimestamp();
-      } else {
-        outlook = await fetchHazardousOutlook();
-        dashboardCache.set(outlook);
-        lastHwoFetchAt = Date.now();
+      let result = force ? null : dashboardCache.get();
+      if (!result || !result.data) {
+        result = await getFeed(feed, !!currentOutlookData);
+        dashboardCache.set(result);
       }
+      const outlook = result.data;
+      lastHwoFetchAt = result.fetchedAt;
+      lastHwoStatus = result.status;
       currentOutlookData = outlook;
 
       const activationInfo = parseSpotterActivation(outlook.productText);
@@ -1066,6 +1232,7 @@
 
       hideLoading();
       updateTimestamp();
+      return true;
 
     } catch (err) {
       console.error('[Dashboard] Load error:', err);
@@ -1073,11 +1240,12 @@
       if (currentOutlookData) {
         // A failed refresh must not replace a status that is already showing.
         updateTimestamp();
-        return;
+        return false;
       }
-      displayError(err.message || 'Unable to load Hazardous Weather Outlook');
+      displayError('Unable to load the Hazardous Weather Outlook right now.');
+      return false;
     } finally {
-      hwoInFlight = false;
+      feed.inFlight = false;
     }
   }
 
@@ -1095,7 +1263,7 @@
    * Update timestamp display (uses UTILS.updateTimestampElement)
    */
   function updateTimestamp() {
-    stampFreshness('dashboard-last-update', lastHwoFetchAt, CACHE_TTL.HWO);
+    stampFreshness('dashboard-last-update', lastHwoFetchAt, CACHE_TTL.HWO, lastHwoStatus);
   }
 
   /**
@@ -1440,51 +1608,62 @@
 
     initDashboardModals();
 
-    // Initial load on page ready
+    const firstLoad = async () => {
+      await loadFFCCounties();
+      initCountyFilter();
+      initAlertTypeFilter();
+      await Promise.all([runFeed(feeds.hwo, false), runFeed(feeds.alerts, false)]);
+    };
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', async () => {
-        await loadFFCCounties();
-        initCountyFilter();
-        initAlertTypeFilter();
-        await Promise.all([loadDashboard(), loadAlerts()]);
-      });
+      document.addEventListener('DOMContentLoaded', firstLoad);
     } else {
-      (async () => {
-        await loadFFCCounties();
-        initCountyFilter();
-        initAlertTypeFilter();
-        await Promise.all([loadDashboard(), loadAlerts()]);
-      })();
+      firstLoad();
     }
 
-    // Separate auto-refresh timers for alerts and the HWO (spotter activation).
-    // Both force a fetch: the timers used to call the cached loaders, which
-    // found a copy a few hundred ms short of expiring and skipped the fetch,
-    // so alerts really refreshed every 10 minutes and the HWO every 30.
-    // A hidden tab skips its tick (browsers throttle them anyway, and NWS
-    // doesn't need the traffic); it catches up the moment the tab is shown.
-    setInterval(() => {
-      if (document.hidden) return;
-      console.log('[Dashboard] Auto-refreshing alerts...');
-      loadAlerts(true);
-    }, CACHE_TTL.ALERTS);
-
-    setInterval(() => {
-      if (document.hidden) return;
-      console.log('[Dashboard] Auto-refreshing HWO...');
-      loadDashboard(true);
-    }, CACHE_TTL.HWO);
-
     // Back on the tab, or back online: refresh anything that is due now
-    // instead of waiting out the rest of an interval.
+    // instead of waiting out the rest of an interval. This goes through the
+    // same schedule, so it never skips a back-off.
     const refreshIfDue = () => {
       if (document.hidden) return;
-      if (Date.now() - lastAlertFetchAt >= CACHE_TTL.ALERTS) loadAlerts(true);
-      if (Date.now() - lastHwoFetchAt >= CACHE_TTL.HWO) loadDashboard(true);
+      Object.values(feeds).forEach(feed => {
+        if (Date.now() >= feed.nextDueAt) runFeed(feed, true);
+      });
     };
     document.addEventListener('visibilitychange', refreshIfDue);
     window.addEventListener('online', refreshIfDue);
     window.addEventListener('focus', refreshIfDue);
+  }
+
+  /**
+   * Refresh one feed, then book its next refresh. Each feed runs on its own
+   * setTimeout chain (alerts about every minute, the HWO about every two),
+   * jittered, and backing off when refreshes fail. Every refresh asks again
+   * (force): the timers once used the saved copy, found one a few hundred ms
+   * short of expiring and skipped the fetch, so alerts really refreshed every
+   * 10 minutes and the HWO every 30.
+   * A hidden tab skips its turn (browsers throttle them anyway); it catches
+   * up through refreshIfDue the moment the tab is shown.
+   */
+  async function runFeed(feed, force) {
+    if (feed.running) return;           // one chain per feed, never two
+    feed.running = true;
+    clearTimeout(feed.timer);
+    feed.nextDueAt = Infinity;
+    const load = feed === feeds.alerts ? loadAlerts : loadDashboard;
+    let ok = false;
+    try {
+      ok = await load(force);
+    } finally {
+      feed.failures = ok ? 0 : feed.failures + 1;
+      const delay = nextDelay(feed.interval, feed.failures, feed.maxBackoff);
+      feed.nextDueAt = Date.now() + delay;
+      clearTimeout(feed.timer);
+      feed.timer = setTimeout(() => {
+        if (document.hidden) return;      // refreshIfDue picks it up when shown
+        runFeed(feed, true);
+      }, delay);
+      feed.running = false;
+    }
   }
 
   // ========================================================================
@@ -1522,10 +1701,14 @@
     // Utilities
     fetchWithTimeout,
 
-    // API Functions
+    // API Functions (direct NWS requests, used only as the fallback)
     fetchAlerts,
     fetchHazardousOutlook,
+    fetchSnapshot,
     parseSpotterActivation,   // also run by scripts/test_activation.js
+
+    // Pure helpers, run by scripts/test_snapshot_client.js
+    _test: { jittered, nextDelay, isAlertExpired, shouldFallBack, getFeed, renderAllAlerts, nextExpiryDelay, feeds },
 
     // Dashboard Functions
     initDashboard,
