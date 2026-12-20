@@ -168,7 +168,10 @@
 
     if (searchInput) {
       function performSearch() {
-        const searchTerm = searchInput.value.toLowerCase().trim();
+        let searchTerm = searchInput.value.toLowerCase().trim().replace(/\s+/g, ' ');
+        // "node 684141" / "node684141" -> "684141"; "684 141" -> "684141"
+        searchTerm = searchTerm.replace(/^node\s*(?=\d)/, '');
+        if (/^\d[\d ]*$/.test(searchTerm)) searchTerm = searchTerm.replace(/ /g, '');
         let visibleCount = 0;
 
         // Query rows dynamically to include JSON-loaded content and badges
@@ -179,7 +182,7 @@
 
         allRows.forEach(row => {
           // Get all text content including badges
-          const text = row.textContent.toLowerCase();
+          const text = (row.textContent + ' ' + (row.dataset.search || '')).toLowerCase().replace(/\s+/g, ' ');
           const matches = text.includes(searchTerm);
 
           if (matches) {
@@ -518,8 +521,15 @@
 
     const countyDisplay = locationCounty(repeater) ? sanitizeHTML(locationCounty(repeater)) : '—';
 
+    // Hidden search index (not shown): details that live only in the detail
+    // modal, so the search box can find them. See performSearch().
+    const searchIndex = [
+      repeater.clubName,
+      ...(repeater.userAccess || []).map(u => [u.system, u.node || u.extension, u.callsign].filter(Boolean).join(' '))
+    ].filter(Boolean).join(' ');
+
     return `
-      <tr class="repeater-row" data-repeater-id="${sanitizeHTML(repeater.id)}">
+      <tr class="repeater-row" data-repeater-id="${sanitizeHTML(repeater.id)}" data-search="${sanitizeHTML(searchIndex)}">
         <td>
           <strong>${sanitizeHTML(formatLocation(repeater))}</strong><br>
           <span style="color: var(--text-secondary); font-size: 0.9rem;">${sanitizeHTML(repeater.callsign)}</span>
