@@ -1038,6 +1038,8 @@ a:hover, a:focus-visible {
 
   /* Page-nav toggle button (real button for accessibility) */
   .page-nav-toggle {
+    display: inline-flex;
+    align-items: center;
     position: fixed;
     bottom: 1rem;
     left: 1rem;
@@ -2495,6 +2497,17 @@ a:hover, a:focus-visible {
   text-align: center;
   margin: 0.5rem 0 0;
   font-style: italic;
+}
+
+/* One-line hint above a repeater table */
+.table-hint { margin: 0 0 0.5rem; }
+
+/* Validation date's follow-up row (Broadcastify + coverage map) */
+.repeater-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
 }
 
 /* Color coding: Red = Warning, Orange = Watch */

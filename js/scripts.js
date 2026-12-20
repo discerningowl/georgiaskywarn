@@ -190,6 +190,13 @@
           }
         });
 
+        // While searching, hide a table card with no matching rows
+        document.querySelectorAll('.table-card').forEach(card => {
+          const rows = card.querySelectorAll('.repeater-table tbody tr');
+          const anyMatch = Array.from(rows).some(r => !r.classList.contains('hidden'));
+          card.hidden = searchTerm !== '' && !anyMatch;
+        });
+
         // Update results count
         if (searchTerm === '') {
           resultsCount.textContent = '';

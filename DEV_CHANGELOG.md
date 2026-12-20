@@ -2,6 +2,16 @@
 
 Moved out of `CLAUDE.md` on 2026-10-25 so it is not loaded into every session. Newest first. The public changelog is `data/changelog.json`.
 
+### 2026-12-20 — UX review PR 1: mobile page nav, stylesheet flash, /repeaters
+
+From `/tmp/gsw-ux-review-report.md` findings 1, 3, 4, 5 and 10; each claim was checked in the code first (all held).
+
+- **`css/style.css`**: `.page-nav-toggle` was `display: none` and the `max-width: 768px` block never showed it, so phones had no in-page jump button. It now gets `display: inline-flex; align-items: center` there. Checked at 390px: the "☰ PAGE" pill sits bottom-left, opens the drawer, and a link closes it; still hidden at 1280px. New `.table-hint` and `.repeater-top-actions`.
+- **`js/loader.js`**: removed the runtime rewrite of the stylesheet `href` to `css/style.css?v=…`. Swapping the `href` made the browser drop and re-fetch the sheet, so hidden modals and the mobile drawer flashed on load. `_headers` already sends `Cache-Control: no-cache` for `/css/*`, so the first `style.css` request revalidates anyway; nothing is lost except the `?v=` URL (a new `APP_VERSION` no longer changes the stylesheet URL, and the browser's 304 check covers it).
+- **`repeaters.html`**: the long attribution/CSV paragraph moved into the Export CSV card (it replaces the duplicate "not RepeaterBook exports" line; `#repeaterbook-attribution` id kept on it). The top is now the validation date (an `h4` before, a `p` now, fixing the heading skip) plus Broadcastify and a new "View Repeater Coverage Map ↗" button (`https://arcg.is/0Lfvfb1`, new tab, `noopener noreferrer`). Each table gets "Tap any repeater for county, AllStar/EchoLink nodes, and details. Scroll sideways for more columns." above it; the old "← Scroll horizontally" lines below are gone. Search placeholder now "Search by county, city, frequency, callsign, or tag...". First repeater row at 390px: about 1,220px → about 966px.
+- **`js/scripts.js`** (`performSearch`): while a search is active, a `.table-card` with no matching rows is hidden (`hidden`), so "Cherokee" shows only the County Only card.
+- `APP_VERSION` → `20261220`. Not done: finding 5's note that node numbers and club names aren't searchable (separate change).
+
 ### 2026-12-20 — Spotter Resources: training classes notice
 
 - **`spotters.html`** (Spotter Resources card, "Training Classes Callout"): the three fall virtual sessions (Sep 29, Oct 14, Oct 21) with their GoToWebinar register links are removed, since they have passed. The callout now says NWS Atlanta Basic Spotter Training classes will return in the spring and that dates will be posted there once announced. The heading drops "Upcoming" because nothing is scheduled. The free/open-to-the-public note and the link to the NWS Atlanta training schedule (`weather.gov/ffc/SKYWARNsched`) stay. The inline `margin-top` on the closing paragraph is gone; no CSS was changed.

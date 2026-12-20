@@ -82,19 +82,11 @@
 
   <!-- Main content area (ARIA landmark) -->
   <main class="site-main" role="main">
-  	<h4 class="center" id="repeater-validation-date">Repeaters validated since <span id="repeater-last-updated">loading...</span></h4>
-
-    <aside class="callout note" id="repeaterbook-attribution">
-      <p class="center">
-        <strong>Georgia SKYWARN maintains this directory.</strong> Each repeater is validated against up to three
-        independent sources — direct confirmation from the repeater owner, comparison with RepeaterBook, and
-        confirmation from the sponsoring club — rather than relying on any single source. <strong>CSV exports are
-        generated from the Georgia SKYWARN directory and are not RepeaterBook exports.</strong>
-      </p>
-      <p class="center" style="margin-top: 1rem;">
-        <a href="https://www.broadcastify.com/listen/feed/47764" class="btn btn-blue" target="_blank" rel="noopener noreferrer"><span class="scanner-pulse-icon" aria-hidden="true">🎧</span> Listen: WX4PTC Broadcastify →</a>
-      </p>
-    </aside>
+    <p class="center" id="repeater-validation-date">Repeaters validated since <span id="repeater-last-updated">loading...</span></p>
+    <p class="center repeater-top-actions">
+      <a href="https://www.broadcastify.com/listen/feed/47764" class="btn btn-blue" target="_blank" rel="noopener noreferrer"><span class="scanner-pulse-icon" aria-hidden="true">🎧</span> Listen: WX4PTC Broadcastify →</a>
+      <a href="https://arcg.is/0Lfvfb1" class="btn btn-blue" target="_blank" rel="noopener noreferrer">🗺️ View Repeater Coverage Map ↗</a>
+    </p>
 
     <!-- Search Bar Card -->
     <section class="card" id="repeater-search">
@@ -119,7 +111,7 @@
               type="search"
               id="repeater-search-input"
               class="search-pill-input"
-              placeholder="Search by location, frequency, callsign, or tag..."
+              placeholder="Search by county, city, frequency, callsign, or tag..."
               aria-label="Search repeaters"
             >
           </div>
@@ -142,6 +134,7 @@
           		and has been on the air since <strong>1993</strong>.
         	</p>
         </aside>
+        <p class="scroll-hint table-hint">Tap any repeater for county, AllStar/EchoLink nodes, and details. Scroll sideways for more columns.</p>
         <div class="table-wrapper">
             <table class="repeater-table directory-table">
             <colgroup>
@@ -167,7 +160,6 @@
                 </tbody>
             </table>
       </div>
-        <p class="scroll-hint">← Scroll horizontally on mobile →</p>
       </div>
     </section>
 
@@ -184,6 +176,7 @@
          		Local officials will pass weather reports on to WX4PTC or the NWS.  
         	</p>
         </aside>
+        <p class="scroll-hint table-hint">Tap any repeater for county, AllStar/EchoLink nodes, and details. Scroll sideways for more columns.</p>
         <div class="table-wrapper">
           <table class="repeater-table directory-table">
             <colgroup>
@@ -209,7 +202,6 @@
               </tbody>
           </table>
         </div>
-        <p class="scroll-hint">← Scroll horizontally on mobile →</p>
       </div>
     </section>
 
@@ -228,8 +220,11 @@
           <p class="center" style="margin-top: 0.5rem; font-size: 0.9rem; color: var(--text-secondary);">
             Repeater list current as of <span id="export-date-display">loading...</span>
           </p>
-          <p class="center" style="margin-top: 0.75rem;">
-            <strong>CSV exports are generated from the Georgia SKYWARN directory and are not RepeaterBook exports.</strong>
+          <p class="center" id="repeaterbook-attribution" style="margin-top: 0.75rem;">
+            <strong>Georgia SKYWARN maintains this directory.</strong> Each repeater is validated against up to three
+            independent sources — direct confirmation from the repeater owner, comparison with RepeaterBook, and
+            confirmation from the sponsoring club — rather than relying on any single source. <strong>CSV exports are
+            generated from the Georgia SKYWARN directory and are not RepeaterBook exports.</strong>
           </p>
         </aside>
         <div class="center" style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center;">
