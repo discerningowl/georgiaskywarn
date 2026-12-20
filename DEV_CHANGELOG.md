@@ -2,6 +2,12 @@
 
 Moved out of `CLAUDE.md` on 2026-10-25 so it is not loaded into every session. Newest first. The public changelog is `data/changelog.json`.
 
+### 2026-12-20 — /repeaters search finds nodes and clubs
+
+- **`js/scripts.js`**: `renderRepeaterRow()` puts a hidden `data-search` attribute on each row (club name plus each `userAccess` entry's system, node or extension, and callsign), built from the same data the detail modal uses. `performSearch()` matches the row text plus that attribute, so AllStar and EchoLink node numbers, club names (case-insensitive) and the IP-link callsigns now match. The query is normalised: runs of spaces collapse, a leading `node` is dropped (`node 684141`, `node684141`), and a number typed with spaces (`684 141`) is joined. Visible row text, table layout, the count and the empty-card hiding are unchanged. The row query is scoped to `.table-card .repeater-table tbody`: opening a detail modal leaves its Connect/Linking table rows in `#repeaterDetailBody`, and an unscoped `.repeater-table` selector counted them (684141 gave "2 of 61").
+- **`repeaters.html`**: placeholder is now "County, city, call, node, club..." (the full "Search by county, city, frequency, callsign, node, club, or tag..." is cut off at about 30 characters in the 390px input, as the old one was); the full list moved to the input's `aria-label`.
+- `APP_VERSION` → `20261220c`.
+
 ### 2026-12-20 — UX review PR 1: mobile page nav, stylesheet flash, /repeaters
 
 From `/tmp/gsw-ux-review-report.md` findings 1, 3, 4, 5 and 10; each claim was checked in the code first (all held).
