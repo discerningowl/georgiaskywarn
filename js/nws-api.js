@@ -454,7 +454,7 @@
           <div class="alert-more">Click to view full outlook →</div>
         </div>
         <div style="margin-top: 1rem;">
-          <a href="/spotters#submitcard" class="btn btn-red">How to Submit Reports →</a>
+          <a href="https://www.weather.gov/ffc/strmsubm1" class="btn btn-red" target="_blank" rel="noopener noreferrer" aria-label="Submit a Report (NWS storm report form, opens in a new tab)">Submit a Report →</a>
         </div>
       `;
     } else if (activationInfo.level === 'yellow') {
@@ -476,7 +476,7 @@
           <div class="alert-more">Click to view full outlook →</div>
         </div>
         <div style="margin-top: 1rem;">
-          <a href="/spotters#submitcard" class="btn btn-yellow">How to Submit Reports →</a>
+          <a href="https://www.weather.gov/ffc/strmsubm1" class="btn btn-yellow" target="_blank" rel="noopener noreferrer" aria-label="Submit a Report (NWS storm report form, opens in a new tab)">Submit a Report →</a>
         </div>
       `;
     } else {

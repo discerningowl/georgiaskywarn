@@ -10,7 +10,7 @@ From `/tmp/gsw-ux-review-report.md` findings 1, 3, 4, 5 and 10; each claim was c
 - **`js/loader.js`**: removed the runtime rewrite of the stylesheet `href` to `css/style.css?v=…`. Swapping the `href` made the browser drop and re-fetch the sheet, so hidden modals and the mobile drawer flashed on load. `_headers` already sends `Cache-Control: no-cache` for `/css/*`, so the first `style.css` request revalidates anyway; nothing is lost except the `?v=` URL (a new `APP_VERSION` no longer changes the stylesheet URL, and the browser's 304 check covers it).
 - **`repeaters.html`**: the long attribution/CSV paragraph moved into the Export CSV card (it replaces the duplicate "not RepeaterBook exports" line; `#repeaterbook-attribution` id kept on it). The top is now the validation date (an `h4` before, a `p` now, fixing the heading skip) plus Broadcastify and a new "View Repeater Coverage Map ↗" button (`https://arcg.is/0Lfvfb1`, new tab, `noopener noreferrer`). Each table gets "Tap any repeater for county, AllStar/EchoLink nodes, and details. Scroll sideways for more columns." above it; the old "← Scroll horizontally" lines below are gone. Search placeholder now "Search by county, city, frequency, callsign, or tag...". First repeater row at 390px: about 1,220px → about 966px.
 - **`js/scripts.js`** (`performSearch`): while a search is active, a `.table-card` with no matching rows is hidden (`hidden`), so "Cherokee" shows only the County Only card.
-- `APP_VERSION` → `20261220`. Not done: finding 5's note that node numbers and club names aren't searchable (separate change).
+- `APP_VERSION` → `20261220b`. Not done: finding 5's note that node numbers and club names aren't searchable (separate change).
 
 ### 2026-12-20 — UX review PR 2: page trims and link fixes
 
@@ -21,6 +21,11 @@ From `/tmp/gsw-ux-review-report.md` findings 1, 3, 4, 5 and 10; each claim was c
 - **`about.html`**: removed the 6-card feature grid (it carried stale refresh rates); DEC spelled out. `js/core.js` `CHANGELOG_RECENT_COUNT` 6 → 3.
 - `photoarchive.html` gets a "Back to WX4PTC Station" link; `404.html` button says Home; `js/changelog.js` year headers use the plain `.card-header`.
 - `APP_VERSION` → `20261220a`; `sitemap.xml` lastmod → 2026-12-20 for the five pages.
+
+### 2026-12-20 — Status card: "Submit a Report" button
+
+- **`js/nws-api.js`** (`displayActivationStatus()`): the red (Activated) and yellow (Monitor / reports encouraged) states already had a "How to Submit Reports →" button to `/spotters#submitcard`. It is now "Submit a Report →" and goes straight to the NWS online storm report form, `https://www.weather.gov/ffc/strmsubm1` (the same URL as the nav's "Submit Storm Report"), in a new tab (`rel="noopener noreferrer"`, `aria-label` says it opens in a new tab). The green (Normal) state and the error state have no button. The card's HTML is rebuilt on every refresh, so the button appears and disappears with the status without a reload.
+- Checked with a stub page driving the real `displayActivationStatus()` through green, yellow, red, green, red, yellow and no-statement (reads green): the link is present only for yellow and red. No CSS changed. `APP_VERSION` → `20261220b`.
 
 ### 2026-12-20 — Spotter Resources: training classes notice
 
