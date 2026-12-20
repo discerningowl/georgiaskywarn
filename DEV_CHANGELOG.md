@@ -6,6 +6,12 @@ Moved out of `CLAUDE.md` on 2026-10-25 so it is not loaded into every session. N
 
 - **`js/scripts.js`**: `renderRepeaterRow()` puts a hidden `data-search` attribute on each row (club name plus each `userAccess` entry's system, node or extension, and callsign), built from the same data the detail modal uses. `performSearch()` matches the row text plus that attribute, so AllStar and EchoLink node numbers, club names (case-insensitive) and the IP-link callsigns now match. The query is normalised: runs of spaces collapse, a leading `node` is dropped (`node 684141`, `node684141`), and a number typed with spaces (`684 141`) is joined. Visible row text, table layout, the count and the empty-card hiding are unchanged. The row query is scoped to `.table-card .repeater-table tbody`: opening a detail modal leaves its Connect/Linking table rows in `#repeaterDetailBody`, and an unscoped `.repeater-table` selector counted them (684141 gave "2 of 61").
 - **`repeaters.html`**: placeholder is now "County, city, call, node, club..." (the full "Search by county, city, frequency, callsign, node, club, or tag..." is cut off at about 30 characters in the 390px input, as the old one was); the full list moved to the input's `aria-label`.
+
+### 2026-12-20 — NWS Links: icons and whole-card links
+
+- **`nwsffclinks.html`**: each of the 15 cards gets a distinct inline SVG icon (globe, radar, map pin, warning triangle, shield, people, wrench, droplet, snowflake, flame, thermometer, monitor, bolt, map, wind) in a 40px blue tile, the same Feather-style 2px-stroke look as the home page Quick Maps (`.map-card-icon`). Icons are `aria-hidden`. The title is now the link (stretched over the whole card with `::after`), so the card is clickable; the raw URL becomes a small grey domain line with an external-link icon (plain text, not a second link). Link targets, order, section headers and descriptions are unchanged. The River card's two inline links stay separate (`z-index: 1`). Title links carry a visually hidden "(opens in a new tab)".
+- **`css/style.css`**: new `.link-card*` rules and a small `.sr-only` class. Focus ring uses the shared `--focus-ring` token on the card's `::after`; hover tints the title and domain. Old `.link-url` is untouched (other pages use it).
+- Checked in the Orca browser at 1280px light and 390px dark. Real keyboard focus could not be exercised (the embedded browser window never reports `:focus-visible`).
 - `APP_VERSION` → `20261220c`.
 
 ### 2026-12-20 — UX review PR 1: mobile page nav, stylesheet flash, /repeaters
