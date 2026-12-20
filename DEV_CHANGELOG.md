@@ -12,7 +12,7 @@ Moved out of `CLAUDE.md` on 2026-10-25 so it is not loaded into every session. N
 - **`nwsffclinks.html`**: each of the 15 cards gets a distinct inline SVG icon (globe, radar, map pin, warning triangle, shield, people, wrench, droplet, snowflake, flame, thermometer, monitor, bolt, map, wind) in a 40px blue tile, the same Feather-style 2px-stroke look as the home page Quick Maps (`.map-card-icon`). Icons are `aria-hidden`. The title is now the link (stretched over the whole card with `::after`), so the card is clickable; the raw URL becomes a small grey domain line with an external-link icon (plain text, not a second link). Link targets, order, section headers and descriptions are unchanged. The River card's two inline links stay separate (`z-index: 1`). Title links carry a visually hidden "(opens in a new tab)".
 - **`css/style.css`**: new `.link-card*` rules and a small `.sr-only` class. Focus ring uses the shared `--focus-ring` token on the card's `::after`; hover tints the title and domain. Old `.link-url` is untouched (other pages use it).
 - Checked in the Orca browser at 1280px light and 390px dark. Real keyboard focus could not be exercised (the embedded browser window never reports `:focus-visible`).
-- `APP_VERSION` → `20261220c`.
+- `APP_VERSION` → `20261220d`.
 
 ### 2026-12-20 — UX review PR 1: mobile page nav, stylesheet flash, /repeaters
 
