@@ -3803,3 +3803,103 @@ a:hover, a:focus-visible {
   .notfound-copy { text-align: left; }
   .notfound-actions { justify-content: flex-start; }
 }
+
+/* --- NWS Links cards: icon tile + whole-card link (2026-12-20) ---
+   Same tile as the home page .map-card-icon (brand blue to indigo, white
+   2px-stroke icon), smaller. The title link is stretched over the card with
+   ::after, so inline links in a description (River card) stay separate. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.link-card {
+  position: relative;
+}
+
+.link-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+.link-card-head h4 {
+  margin: 0;
+  min-width: 0;
+}
+
+.link-card-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--brand-blue) 0%, var(--accent-indigo) 100%);
+  border-radius: var(--radius);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.link-card-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.link-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.link-card-link:focus-visible {
+  outline: none;
+}
+
+.link-card-link:focus-visible::after {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.link-card:hover .link-card-link,
+.link-card-link:focus-visible {
+  color: var(--accent-blue);
+}
+
+.link-card:hover {
+  cursor: pointer;
+}
+
+/* Inline links inside a description sit above the stretched title link */
+.link-card p a {
+  position: relative;
+  z-index: 1;
+}
+
+.link-card-url {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.link-card-ext {
+  flex-shrink: 0;
+}
+
+.link-card:hover .link-card-url {
+  color: var(--accent-blue);
+}
