@@ -59,7 +59,7 @@ function loadHeader() {
                     <a href="/spotters">Spotters</a>
                     <a href="/repeaters">Repeaters</a>
                     <a href="/wx4ptc">WX4PTC</a>
-                    <a href="/nwsffclinks">Resources</a>
+                    <a href="/nwsffclinks">NWS Links</a>
                     <a href="/about">About</a>
                 </nav>
                 <div class="header-actions">
@@ -83,7 +83,7 @@ function loadHeader() {
                 <a href="/spotters">Spotters</a>
                 <a href="/repeaters">Repeaters</a>
                 <a href="/wx4ptc">WX4PTC</a>
-                <a href="/nwsffclinks">Resources</a>
+                <a href="/nwsffclinks">NWS Links</a>
                 <a href="/about">About</a>
                 <button class="theme-toggle" id="themeToggleMobile" aria-label="Theme: Auto. Click for Dark.">
                     <svg class="theme-icon icon-auto" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
@@ -462,7 +462,7 @@ function loadFooter() {
                             <li><a href="/spotters">Spotter Information</a></li>
                             <li><a href="/repeaters">SKYWARN Repeaters</a></li>
                             <li><a href="/wx4ptc">WX4PTC Station</a></li>
-                            <li><a href="/nwsffclinks">NWS Resources</a></li>
+                            <li><a href="/nwsffclinks">NWS Links</a></li>
                             <li><a href="/about">About This Site</a></li>
                         </ul>
                     </div>
