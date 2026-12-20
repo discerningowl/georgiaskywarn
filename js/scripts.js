@@ -175,7 +175,7 @@
         let visibleCount = 0;
 
         // Query rows dynamically to include JSON-loaded content and badges
-        const tables = document.querySelectorAll('.repeater-table tbody');
+        const tables = document.querySelectorAll('.table-card .repeater-table tbody');
         const allRows = Array.from(tables).flatMap(tbody =>
           Array.from(tbody.querySelectorAll('tr'))
         );
