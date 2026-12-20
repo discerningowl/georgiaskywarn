@@ -2,6 +2,12 @@
 
 Moved out of `CLAUDE.md` on 2026-10-25 so it is not loaded into every session. Newest first. The public changelog is `data/changelog.json`.
 
+### 2026-12-20 — Spotter Resources: training classes notice
+
+- **`spotters.html`** (Spotter Resources card, "Training Classes Callout"): the three fall virtual sessions (Sep 29, Oct 14, Oct 21) with their GoToWebinar register links are removed, since they have passed. The callout now says NWS Atlanta Basic Spotter Training classes will return in the spring and that dates will be posted there once announced. The heading drops "Upcoming" because nothing is scheduled. The free/open-to-the-public note and the link to the NWS Atlanta training schedule (`weather.gov/ffc/SKYWARNsched`) stay. The inline `margin-top` on the closing paragraph is gone; no CSS was changed.
+- Checked and unchanged: home page (`index.html`), `about.html`, `js/components.js` (its "Spotter Training" nav link already points at the schedule), JSON-LD on `spotters.html` (no class dates), `data/changelog.json`. No JS changed, so `APP_VERSION` stays.
+- `sitemap.xml`: `/spotters` `<lastmod>` → 2026-12-20.
+
 ### 2026-11-06 — Code review fixes: activation wording, county filter, radio CSVs
 
 From an outside code review of `main` (`4aa780e`); every finding was confirmed before fixing.
