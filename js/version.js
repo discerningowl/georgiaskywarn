@@ -15,7 +15,7 @@
   // ========================================================================
   // UPDATE THIS VERSION NUMBER TO FORCE CACHE REFRESH ACROSS ENTIRE SITE
   // ========================================================================
-  const APP_VERSION = '20261220';
+  const APP_VERSION = '20261220a';
 
   // Export to global namespace
   window.APP_VERSION = APP_VERSION;

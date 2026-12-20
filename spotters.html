@@ -138,6 +138,12 @@
 
   <!-- Main content area (ARIA landmark) -->
   <main class="site-main" role="main">
+    <div class="action-buttons">
+      <a href="#submitcard" class="btn btn-red">Submit a Report ↓</a>
+      <a href="#nwscard" class="btn btn-blue">Get Trained ↓</a>
+      <a href="/repeaters" class="btn btn-blue">Find a Repeater →</a>
+    </div>
+
     <!-- ════ 1. SKYWARN Information Card ════ -->
     <section class="card SKYWARN-card" id="SKYWARNcard">
       <header class="card-header">
@@ -157,6 +163,11 @@
           </p>
         </div>
 
+        <p>
+          Anyone can take free NWS spotter training and report by phone or online; licensed amateur radio
+          operators can also check in on the linked repeater system.
+        </p>
+
         <div class="sub-cards">
 
           <div class="sub-card">
@@ -174,7 +185,7 @@
             <p>
               It's advisable to first bring severe weather reports to your local SKYWARN network
               if possible. Local networks should establish a "liaison" between the STATE network
-              and their local network. Reports should be sent to the NCS at the NWS as soon as
+              and their local network. Reports should be sent to the Net Control Station (NCS) at the NWS as soon as
               possible to manage congestion and prioritize severe reports.
             </p>
           </div>
@@ -203,7 +214,7 @@
         <!-- Top row: Include checklist + Spotter Guide link -->
         <h3 class="section-subheader">How to Report</h3>
         <div class="sub-cards">
-          <div class="sub-card">
+          <div class="sub-card sub-card--full">
             <h4>Please Include in Your Report</h4>
             <ul class="report-checklist">
               <li>Your name and callsign (or phone number)</li>
@@ -212,11 +223,6 @@
               <li>Exact location or cross streets</li>
               <li>Time of the event</li>
             </ul>
-          </div>
-          <div class="sub-card">
-            <h4>NWS Spotter Guidebook</h4>
-            <p>The definitive guide for weather spotters — cloud identification, severe weather recognition, safety procedures, and reporting protocols.</p>
-            <a href="https://www.weather.gov/media/owlie/SGJune6-11.pdf" target="_blank" rel="noopener noreferrer" class="link-url">Download Spotter Guidebook (PDF)</a>
           </div>
         </div>
 
@@ -313,7 +319,7 @@
           </div>
         </div>
         <div class="action-buttons">
-          <a href="https://www.weather.gov/ffc/SubmitStormReport" class="btn btn-red" target="_blank" rel="noopener noreferrer">
+          <a href="https://www.weather.gov/ffc/strmsubm1" class="btn btn-red" target="_blank" rel="noopener noreferrer">
             Submit Storm Reports
             <small>via NWS website</small>
           </a>
@@ -381,35 +387,7 @@
 
         </div>
 
-        <!-- Maps & Tools Section -->
-        <h3 class="section-subheader">Maps &amp; Situational Awareness Tools</h3>
-        <div class="sub-cards">
-
-          <div class="sub-card">
-            <h4>NWS Atlanta Radar (KFFC)</h4>
-            <p>Live Doppler weather radar from the KFFC radar site covering Atlanta metro and surrounding regions with real-time precipitation and storm tracking.</p>
-            <a href="https://radar.weather.gov/station/kffc" target="_blank" rel="noopener noreferrer" class="link-url">radar.weather.gov/station/kffc</a>
-          </div>
-
-          <div class="sub-card">
-            <h4>Georgia SKYWARN Linked Repeater Map</h4>
-            <p>Interactive map showing Southeast Linked Repeater Network, Peach State Intertie, and Cherry Blossom Intertie locations with optional weather data layers.</p>
-            <a href="https://arcg.is/0Lfvfb1" target="_blank" rel="noopener noreferrer" class="link-url">View Repeater Map</a>
-          </div>
-
-          <div class="sub-card">
-            <h4>NWSChat 2.0 Companion Map</h4>
-            <p>Interactive map with NOAA/NWS weather feeds, active watches/warnings, and radar. Developed by W8BYH for ARES/EMCOMM operations.</p>
-            <a href="https://arcg.is/XrrLP" target="_blank" rel="noopener noreferrer" class="link-url">Open NWSChat Map</a>
-          </div>
-
-          <div class="sub-card">
-            <h4>ARES Southeast Situational Map <span class="badge-desktop-only">Desktop only</span></h4>
-            <p>Amateur Radio Emergency Service situational awareness map for southeastern US with operational data and tools. Developed by W8BYH.</p>
-            <a href="https://experience.arcgis.com/experience/9695e774a1c64971b43bb89a8bae766e" target="_blank" rel="noopener noreferrer" class="link-url">Open ARES Map</a>
-          </div>
-
-        </div>
+        <p>Radar and maps: see <a href="/#quick-maps">Quick Maps</a> on the home page, or <a href="/nwsffclinks">more NWS links</a>.</p>
 
         <!-- Connect with NWS Atlanta -->
         <h3 class="section-subheader">Connect with NWS Atlanta</h3>

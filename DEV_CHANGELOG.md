@@ -12,6 +12,16 @@ From `/tmp/gsw-ux-review-report.md` findings 1, 3, 4, 5 and 10; each claim was c
 - **`js/scripts.js`** (`performSearch`): while a search is active, a `.table-card` with no matching rows is hidden (`hidden`), so "Cherokee" shows only the County Only card.
 - `APP_VERSION` → `20261220`. Not done: finding 5's note that node numbers and club names aren't searchable (separate change).
 
+### 2026-12-20 — UX review PR 2: page trims and link fixes
+
+- **`spotters.html`**: removed the duplicate Spotter Guidebook card from Reporting Requirements (the one in Spotter Resources stays); replaced the 4-card Maps block with a one-line link to `/#quick-maps` and `/nwsffclinks`; added a jump bar (Submit a Report, Get Trained, Find a Repeater) and the "anyone can train and report, hams can also check in" sentence; spelled out NCS; the storm-report button now uses `weather.gov/ffc/strmsubm1` like the footer and `wx4ptc.html`.
+- **`wx4ptc.html`**: the two 4-step activation cards are one (Statement Issued with the HWO link, Team Activated, Net Operating, Reports Submitted); the "Activation Flow" page-nav entry is gone. Linked `/repeaters` and `/spotters#reportcard`; 866-763-4466 is a `tel:` link.
+- **`js/components.js`**: top nav and footer say "NWS Links" (was "Resources" / "NWS Resources").
+- **`nwsffclinks.html`**: the "Weather Observations" card is now "NWS Hazards Dashboard" (it points at `weather.gov/wrh/hazards`); the three River FIM cards are one with inline links.
+- **`about.html`**: removed the 6-card feature grid (it carried stale refresh rates); DEC spelled out. `js/core.js` `CHANGELOG_RECENT_COUNT` 6 → 3.
+- `photoarchive.html` gets a "Back to WX4PTC Station" link; `404.html` button says Home; `js/changelog.js` year headers use the plain `.card-header`.
+- `APP_VERSION` → `20261220a`; `sitemap.xml` lastmod → 2026-12-20 for the five pages.
+
 ### 2026-12-20 — Spotter Resources: training classes notice
 
 - **`spotters.html`** (Spotter Resources card, "Training Classes Callout"): the three fall virtual sessions (Sep 29, Oct 14, Oct 21) with their GoToWebinar register links are removed, since they have passed. The callout now says NWS Atlanta Basic Spotter Training classes will return in the spring and that dates will be posted there once announced. The heading drops "Upcoming" because nothing is scheduled. The free/open-to-the-public note and the link to the NWS Atlanta training schedule (`weather.gov/ffc/SKYWARNsched`) stay. The inline `margin-top` on the closing paragraph is gone; no CSS was changed.

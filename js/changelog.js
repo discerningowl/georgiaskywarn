@@ -126,7 +126,7 @@
 
     const years = Array.from(byYear.keys()).sort((a, b) => b - a);
 
-    years.forEach((year, yearIndex) => {
+    years.forEach((year) => {
       const target = document.getElementById(`y${year}`);
       if (!target) {
         console.warn(`[CHANGELOG] No #y${year} container found in changelog.html — add one for this year's entries.`);
@@ -137,7 +137,7 @@
       section.className = 'card';
 
       const header = document.createElement('header');
-      header.className = `card-header card-header--${HEADER_COLORS[yearIndex % HEADER_COLORS.length]}`;
+      header.className = 'card-header';
       header.innerHTML = `<h2 class="card-title">${year}</h2>`;
 
       const body = document.createElement('div');
