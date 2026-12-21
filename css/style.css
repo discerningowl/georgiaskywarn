@@ -1603,18 +1603,6 @@ a:hover, a:focus-visible {
 /* Color modifiers with hover variants */
 .btn-blue    { --btn-bg: var(--brand-blue); --btn-bg-hover: var(--brand-blue-dark); }
 .btn-red     { --btn-bg: var(--btn-red-bg); --btn-bg-hover: oklch(from var(--btn-red-bg) calc(l - 0.06) c h); }
-/* Green, orange and yellow are light fills, so they take black text
-   (2026-10-23; white on green was 1.9:1 and on orange 2.2:1). No page
-   uses green or orange now: blue is the colour for an ordinary link
-   button, and red is kept for the storm-report links. */
-.btn-green   { --btn-bg: var(--accent-green); --btn-bg-hover: var(--accent-green-dark); color: var(--black); }
-.btn-orange  { --btn-bg: var(--accent-orange); --btn-bg-hover: var(--accent-orange-dark); color: var(--black); }
-.btn-yellow  { --btn-bg: var(--accent-yellow); --btn-bg-hover: var(--accent-yellow-dark); color: var(--black);}
-.btn-green:hover, .btn-green:focus-visible,
-.btn-orange:hover, .btn-orange:focus-visible,
-.btn-yellow:hover,
-.btn-yellow:focus-visible { color: var(--black); }
-
 /* Grey: archive and other secondary actions (DESIGN.md); here the NWS main
    office phone, which is not for storm reports. The small line is at full
    opacity: white at .9 on this grey is under 4.5:1. */
