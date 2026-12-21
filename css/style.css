@@ -1614,6 +1614,15 @@ a:hover, a:focus-visible {
 .btn-yellow:hover,
 .btn-yellow:focus-visible { color: var(--black); }
 
+/* Grey: a secondary contact that is not for storm reports (the NWS main office). */
+.btn-neutral {
+  --btn-bg: var(--pill-neutral-bg);
+  --btn-bg-hover: color-mix(in oklch, var(--pill-neutral-bg), var(--pill-neutral-fg) 14%);
+  color: var(--pill-neutral-fg);
+}
+.btn-neutral:hover,
+.btn-neutral:focus-visible { color: var(--pill-neutral-fg); }
+
 /* ---------- Contact Grid Component ---------- */
 .contact-grid {
   display: grid;
@@ -2979,6 +2988,23 @@ a:hover, a:focus-visible {
   font-size: 0.75rem;
   opacity: 0.9;
   margin-top: 0.25rem;
+}
+
+/* Spotters "Submit Reports" row (2026-12-21): .btn is a flex row, so stack
+   the small line under the label. */
+.action-buttons--stacked .btn {
+  flex-direction: column;
+  gap: 0;
+}
+
+.action-buttons--stacked small { line-height: 1.3; }
+
+/* Four buttons: 2x2 between phone and desktop, not three and a stray one. */
+@media (min-width: 769px) and (max-width: 999px) {
+  .action-buttons--stacked {
+    max-width: 650px;
+    margin-inline: auto;
+  }
 }
 
 /* --- MAP GRID - Dashboard Quick Maps --- */
