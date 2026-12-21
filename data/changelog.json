@@ -1,6 +1,17 @@
 {
   "updates": [
     {
+      "month": "December",
+      "year": 2026,
+      "date": "2026-12-21",
+      "items": [
+        {
+          "title": "Storm Report Buttons",
+          "description": "The Spotters page has a new \"Report by Map Location\" button, which sends your report to the NWS office for the area you pick on a map. The NWS Atlanta button now says \"Report to NWS Atlanta\", for North and Central Georgia. The NWS main office phone button is now grey, so the red buttons are only for reporting. The home page's \"Submit a Report\" button is now red to match."
+        }
+      ]
+    },
+    {
       "month": "November",
       "year": 2026,
       "date": "2026-11-06",

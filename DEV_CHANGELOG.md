@@ -2,6 +2,14 @@
 
 Moved out of `CLAUDE.md` on 2026-10-25 so it is not loaded into every session. Newest first. The public changelog is `data/changelog.json`.
 
+### 2026-12-21 — Spotters "Submit Reports" buttons
+
+- **`spotters.html`**: first button is now "Report to NWS Atlanta" / "Instructions, North & Central GA" (same `strmsubm1` link). New second button "Report by Map Location" / "Goes to that area's NWS office" → `https://public-partnerservices.nws.noaa.gov/ui/sasr/`. The 770-486-1133 Main Office button is grey (`.btn-secondary`); red stays for reporting.
+- **`css/style.css`**: `.action-buttons--stacked` puts each small line under its label (`.btn` is a flex row, so `small { display: block }` alone left it beside the text). Only this row uses it. From 768px to 999px the four sit 2×2. `.btn-secondary` is the DESIGN.md solid grey (`--btn-secondary-bg`, `#6c757d` / `#5a6878`) with white text; its small line is at full opacity to keep 4.5:1.
+- **`css/style.css`**: removed `.btn-green`, `.btn-orange` and `.btn-yellow` (the first two were unused). The colour tokens and their badge, status and activation-step uses stay.
+- **`js/nws-api.js`**: the "Submit a Report" button in the "Spotter Reports Encouraged" card (the only `.btn-yellow`) is now `.btn-red`, same link.
+- `APP_VERSION` → `20261221b`.
+
 ### 2026-12-20 — /repeaters search finds nodes and clubs
 
 - **`js/scripts.js`**: `renderRepeaterRow()` puts a hidden `data-search` attribute on each row (club name plus each `userAccess` entry's system, node or extension, and callsign), built from the same data the detail modal uses. `performSearch()` matches the row text plus that attribute, so AllStar and EchoLink node numbers, club names (case-insensitive) and the IP-link callsigns now match. The query is normalised: runs of spaces collapse, a leading `node` is dropped (`node 684141`, `node684141`), and a number typed with spaces (`684 141`) is joined. Visible row text, table layout, the count and the empty-card hiding are unchanged. The row query is scoped to `.table-card .repeater-table tbody`: opening a detail modal leaves its Connect/Linking table rows in `#repeaterDetailBody`, and an unscoped `.repeater-table` selector counted them (684141 gave "2 of 61").
