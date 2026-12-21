@@ -4,8 +4,8 @@ Moved out of `CLAUDE.md` on 2026-10-25 so it is not loaded into every session. N
 
 ### 2026-12-21 — Spotters "Submit Reports" buttons
 
-- **`spotters.html`**: first button is now "Report to NWS Atlanta" / "Instructions, North & Central GA" (same `strmsubm1` link). New second button "Report by Map Location" / "Goes to that area's NWS office" → `https://public-partnerservices.nws.noaa.gov/ui/sasr/`. The 770-486-1133 Main Office button is grey (`.btn-neutral`); red stays for reporting.
-- **`css/style.css`**: `.action-buttons--stacked` puts each small line under its label (`.btn` is a flex row, so `small { display: block }` alone left it beside the text). Only this row uses it. From 769px to 999px the four sit 2×2. `.btn-neutral` uses the `--pill-neutral-*` tokens, so it follows light and dark.
+- **`spotters.html`**: first button is now "Report to NWS Atlanta" / "Instructions, North & Central GA" (same `strmsubm1` link). New second button "Report by Map Location" / "Goes to that area's NWS office" → `https://public-partnerservices.nws.noaa.gov/ui/sasr/`. The 770-486-1133 Main Office button is grey (`.btn-secondary`); red stays for reporting.
+- **`css/style.css`**: `.action-buttons--stacked` puts each small line under its label (`.btn` is a flex row, so `small { display: block }` alone left it beside the text). Only this row uses it. From 768px to 999px the four sit 2×2. `.btn-secondary` is the DESIGN.md solid grey (`--btn-secondary-bg`, `#6c757d` / `#5a6878`) with white text; its small line is at full opacity to keep 4.5:1.
 - `APP_VERSION` → `20261221`.
 
 ### 2026-12-20 — /repeaters search finds nodes and clubs
