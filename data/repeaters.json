@@ -454,6 +454,38 @@
     ]
   },
   {
+    "id": "W4CVY-224.660",
+    "location": {
+      "city": "Columbus",
+      "county": "Muscogee"
+    },
+    "frequency": "224.660-",
+    "tone": "123.0 Hz",
+    "tags": [],
+    "description": "SKYWARN repeater for Columbus, Georgia, covering Muscogee and Harris counties.",
+    "statusNote": "Off the air while being repositioned",
+    "callsign": "W4CVY",
+    "refurl": "https://www.repeaterbook.com/repeaters/details.php?state_id=01&ID=25307",
+    "linked": true,
+    "validation": {
+      "repeaterbook": true,
+      "owner": true,
+      "club": true
+    },
+    "active": false,
+    "clubName": "Columbus Amateur Radio Club (W4CVY)",
+    "clubUrl": "https://w4cvy.org/repeaters/",
+    "repeaterLinks": [
+      {
+        "linkType": "on-demand",
+        "linkMethod": "allstar",
+        "linksToFreq": "444.600+",
+        "linksToLoc": "WX4PTC System",
+        "linksToCall": "W4PSZ"
+      }
+    ]
+  },
+  {
     "id": "KF4DGN-146.850",
     "location": {
       "city": "Commerce",
