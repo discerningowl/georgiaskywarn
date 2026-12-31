@@ -2082,11 +2082,11 @@
     "validation": {
       "repeaterbook": true,
       "owner": true,
-      "club": true
+      "club": false
     },
     "active": true,
-    "clubName": "Columbus Amateur Radio Club (W4CVY)",
-    "clubUrl": "https://w4cvy.org/repeaters/",
+    "clubName": null,
+    "clubUrl": null,
     "userAccess": [
       {
         "system": "AllStar",
